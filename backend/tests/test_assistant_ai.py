@@ -32,6 +32,24 @@ class AssistantAiTests(unittest.TestCase):
         self.assertNotIn("Essay Draft", text)
         self.assertEqual(context["task_total"], 3)
 
+    def test_anonymization_does_not_reprocess_generated_labels(self):
+        task_labels = {"Essay": ["T1"]}
+        subject_labels = {"T1": ["S1"]}
+
+        anonymized = assistant_ai.anonymize_text(
+            "Essay is my task, while T1 is the subject name.", task_labels, subject_labels)
+
+        self.assertEqual(anonymized, "T1 is my task, while S1 is the subject name.")
+
+    def test_anonymization_keeps_longest_overlapping_name_precedence(self):
+        task_labels = {"Essay": ["T1"], "Essay Draft": ["T2", "T3"]}
+        subject_labels = {"Research": ["S1"]}
+
+        anonymized = assistant_ai.anonymize_text(
+            "Essay Draft and Essay in Research", task_labels, subject_labels)
+
+        self.assertEqual(anonymized, "T2 or T3 and T1 in S1")
+
     def test_duplicate_titles_get_distinct_labels(self):
         _context, task_map, _subject_map = assistant_ai.build_context(
             self.tasks, self.subjects, date(2026, 11, 16))
@@ -105,6 +123,10 @@ class AssistantAiTests(unittest.TestCase):
             assistant_ai._parse_reply('{"reply":"Finish in five days"}', {"T1"}, {"5"})
         self.assertEqual((err3.exception.reason, err3.exception.diagnostic), ("invalid_output", "contains_number_word"))
 
+        with self.assertRaises(ai_provider.ProviderError) as err4:
+            assistant_ai._parse_reply('{"reply":"Finish in one day"}', {"T1"}, {"1"})
+        self.assertEqual((err4.exception.reason, err4.exception.diagnostic), ("invalid_output", "contains_number_word"))
+
     def test_harmless_markdown_stripped_while_punctuation_preserved(self):
         raw = json.dumps({
             "reply": "## Focus Plan\n- Start with **T1**; stay non-judgmental.\n* Keep `S1` moving (__steady__ effort)!"
@@ -177,6 +199,7 @@ class AssistantAiTests(unittest.TestCase):
     def test_system_prompt_aligns_with_validator_rules(self):
         self.assertIn("task_total", assistant_ai.SYSTEM_PROMPT)
         self.assertIn("spelled-out", assistant_ai.SYSTEM_PROMPT)
+        self.assertIn("zero, one, two", assistant_ai.SYSTEM_PROMPT)
         self.assertIn("qualitative", assistant_ai.SYSTEM_PROMPT)
 
     def test_failover_to_gemini_and_safe_diagnostic_logging(self):

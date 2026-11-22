@@ -289,6 +289,33 @@ class ValidatorTests(PlannerCase):
         self.assertTrue(ok["aiGenerated"])
         self.assert_falls_back({"summary": "Start with T3 and breathe.", "tips": []})
 
+    def test_explicit_priority_for_another_task_is_rejected(self):
+        for text in (
+            "Start with T2 and breathe.",
+            "Begin T2 before doing anything else.",
+            "Prioritize T2 over T1.",
+            "T2 should be first.",
+            "Put T3 at the top.",
+            "Focus on T2 next.",
+            "I recommend T2 as the starting task.",
+            "I recommend starting with T2.",
+            "T2 should be the recommended starting task.",
+            "T2 is the best task to start.",
+            "Work on T2 first.",
+        ):
+            with self.subTest(text=text):
+                self.assert_falls_back({"summary": text, "tips": []})
+
+    def test_other_task_labels_are_allowed_as_non_priority_context(self):
+        for text in (
+            "Start with T1 right away, since both T1 and T2 are tight against your schedule.",
+            "Start with T1. Both T1 and T2 need steady attention.",
+            "T1 is the next task, while T2 also contributes to your workload.",
+        ):
+            with self.subTest(text=text):
+                result = self.run_reply({"summary": text, "tips": []})
+                self.assertTrue(result["aiGenerated"], text)
+
 
 class ProviderFailureTests(PlannerCase):
     def test_every_provider_failure_falls_back_cleanly(self):

@@ -32,8 +32,10 @@ SYSTEM_PROMPT = (
     "past study logs (studied, study time, study hours), reopened or deleted tasks, or multipliers (twice, double, half, "
     "quarter). Do not suggest rescheduling, postponing, skipping, swapping, reordering, extending, dropping, or moving tasks "
     "or deadlines, and do not compare tasks by order. T1 is the task TAiM chose to start with: you may say to start with T1, "
-    "and must not recommend starting with any other task or refer to another task in the same sentence as starting or "
-    "prioritizing. You may refer to tasks as T1, T2, ... and subjects as S1, S2, ... exactly as given, and to nothing else. "
+    "and must not recommend starting with any other task or assign another task a higher priority. You may mention "
+    "other task labels in the same sentence as T1 when describing general workload or urgency, provided you do not "
+    "recommend an order or a different starting task. You may refer to tasks as T1, T2, ... and subjects as S1, S2, ... "
+    "exactly as given, and to nothing else. "
     "No judgement, no medical or mental-health claims, no links, no markdown. Be concise and practical. "
     'Reply with JSON only, in this exact shape: {"summary":"<short qualitative coaching summary>",'
     '"tips":[{"focus":"next|overdue|capacity|deadlines|estimates|balance","text":"<practical qualitative step>"}]}. '
@@ -69,7 +71,52 @@ _CHANGE_RE = re.compile(
     r")\b",
     re.IGNORECASE,
 )
-_ORDER_WORDS_RE = re.compile(r"\b(first|start\w*|begin\w*|next|top|priorit\w*|focus on)\b", re.IGNORECASE)
+# Reject explicit recommendations that assign a task other than T1 as the starting or
+# highest-priority task. Merely mentioning T2/T3 as workload context alongside T1 is
+# allowed; the previous sentence-wide check incorrectly rejected that benign wording.
+_NON_T1_PRIORITY_PATTERNS = (
+    re.compile(
+        r"\b(?:start|begin|prioriti[sz]e|focus\s+on|choose|pick|select|recommend|suggest)\s+"
+        r"(?:(?:with|on|at)\s+)?(T\d{1,2})\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(T\d{1,2})\s+(?:should\s+be\s+)?"
+        r"(?:first|next|the\s+priority|prioritized|prioritised)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(r"\b(?:put|place|work\s+on)\s+(T\d{1,2})\s+(?:first|next|at\s+the\s+top)\b", re.IGNORECASE),
+    re.compile(r"\b(?:first|next)\s+(?:up\s+)?(?:work\s+on\s+)?(T\d{1,2})\b", re.IGNORECASE),
+    re.compile(
+        r"\b(?:recommend|suggest)\s+(?:that\s+you\s+)?(?:start|begin|prioritize|prioritise)\s+"
+        r"(?:with\s+)?(T\d{1,2})\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:recommend|suggest)\s+(?:that\s+you\s+)?(?:starting|beginning)\s+"
+        r"(?:with\s+)?(T\d{1,2})\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(T\d{1,2})\s+(?:is|would\s+be|should\s+be)\s+(?:the\s+)?"
+        r"(?:best|right|better|recommended)\s+(?:starting\s+)?task\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(T\d{1,2})\s+(?:is|would\s+be)\s+(?:the\s+)?(?:best|right|better)\s+"
+        r"(?:task\s+)?to\s+(?:start|begin)\b",
+        re.IGNORECASE,
+    ),
+)
+
+
+def _changes_priority_order(text):
+    """Return True only for explicit priority/start advice targeting a task other than T1."""
+    for pattern in _NON_T1_PRIORITY_PATTERNS:
+        for match in pattern.finditer(text):
+            if match.group(1).upper() != "T1":
+                return True
+    return False
 
 
 class _Reject(Exception):
@@ -130,9 +177,8 @@ def _clean_text(value, max_len, labels):
         raise _Reject("contains_numeric_digit")
     if _QUANT_WORD_RE.search(plain):
         raise _Reject("contains_number_word")
-    for sentence in re.split(r"[.!?;]", text):
-        if _ORDER_WORDS_RE.search(sentence) and any(m.group(0) != "T1" for m in re.finditer(r"\bT\d{1,2}\b", sentence)):
-            raise _Reject("changes_priority_order")
+    if _changes_priority_order(text):
+        raise _Reject("changes_priority_order")
     return text
 
 

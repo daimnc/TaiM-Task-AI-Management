@@ -16,13 +16,13 @@ SYSTEM_PROMPT = (
     "Do not output URLs, email addresses, HTML, markdown, bulleted or numbered lists, or labels not present in the data. "
     "Only state exact digits that appear in the supplied JSON (such as task_total, deadline_days, progress_percent, or "
     "task_count). Do not invent numbers, durations (such as minutes or hours), numbered steps, dates, or spelled-out "
-    "number words (such as zero, two, three, five, ten, percent); instead, use qualitative phrasing like a few steps, "
+    "number words (such as zero, one, two, three, five, ten, percent); instead, use qualitative phrasing like a few steps, "
     "several parts, or a focused study block. "
     'Return JSON only: {"reply":"..."} as plain prose of at most 1200 characters.'
 )
 MAX_HISTORY = 6
 MAX_REPLY = 1200
-_QUANT_WORDS = ("zero two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen "
+_QUANT_WORDS = ("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen "
                 "seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred "
                 "thousand million billion percent percentage").split()
 _QUANT_WORD_RE = re.compile(r"\b(?:" + "|".join(_QUANT_WORDS) + r")\b", re.IGNORECASE)
@@ -97,20 +97,30 @@ def _label_records(tasks, subjects):
     return task_labels, subject_labels
 
 
-def _replace_names(text, mapping):
+def anonymize_text(text, task_labels, subject_labels):
+    """Replace original task/subject names in one pass so generated labels are never reprocessed."""
     if not isinstance(text, str):
         return text
-    entries = [(name, labels) for name, labels in mapping.items() if isinstance(name, str) and name.strip()]
+
+    # Subject names are listed first to preserve the previous precedence when an exact
+    # name is present in both maps. Longest names still take precedence over substrings.
+    entries = []
+    for mapping in (subject_labels, task_labels):
+        entries.extend(
+            (name, labels) for name, labels in mapping.items()
+            if isinstance(name, str) and name.strip() and isinstance(labels, (list, tuple)) and labels
+        )
     entries.sort(key=lambda item: len(item[0]), reverse=True)
+    if not entries:
+        return text
+
+    alternatives = "|".join(re.escape(name) for name, _labels in entries)
+    pattern = re.compile(r"(?<![\w])(?:" + alternatives + r")(?![\w])", re.IGNORECASE)
+    replacements = {}
     for name, labels in entries:
-        escaped = re.escape(name)
-        pattern = re.compile(r"(?<![\w])" + escaped + r"(?![\w])", re.IGNORECASE)
-        text = pattern.sub(" or ".join(labels), text)
-    return text
+        replacements.setdefault(name.casefold(), " or ".join(labels))
 
-
-def anonymize_text(text, task_labels, subject_labels):
-    return _replace_names(_replace_names(text, task_labels), subject_labels)
+    return pattern.sub(lambda match: replacements[match.group(0).casefold()], text)
 
 
 def build_context(tasks, subjects, today, mappings=None):
