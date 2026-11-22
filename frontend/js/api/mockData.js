@@ -418,6 +418,9 @@ const topOpen = open => {
 };
 const MOCK_LABEL = { mock: true, aiGenerated: false, source: 'mock-client' };
 
+// Response contract for the active legacy browser mock.
+export const mockChatResponse = reply => ({ ...MOCK_LABEL, notice: 'Browser demo reply based on keywords and your recorded tasks. No backend or external AI provider was contacted.', reply });
+
 // Phase 4.2 browser demo for POST /ai/insights. A fixed SAMPLE: it is not calculated from the demo tasks and never claims AI.
 // Same response shape as the backend, so the Progress page can be tried without a server.
 const INSIGHTS_RULES = { aiConsent: [rule.bool, false, false] };

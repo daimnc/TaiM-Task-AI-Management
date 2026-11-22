@@ -1,4 +1,5 @@
 import {api} from '../api/client.js';
+import {CONFIG} from '../config.js';
 import {$,esc,guard} from '../ui.js';
 
 const starters = ['What should I work on first?','What deadlines should I prepare for?','Help me break a large assignment into steps.'];
@@ -17,8 +18,8 @@ export default {title:'AI Assistant',render(el) {
         <button class="btn primary" type="submit">Send</button>
       </form>
       <div class="assistant-meta"><span id="char-count" class="mut small">0 / 1000</span><span id="source" class="pill">Not sent</span></div>
-      <label class="assistant-consent"><input type="checkbox" id="ai-consent"> <span><strong>Allow AI processing for this message</strong><small>Your current message, the six most recent conversation messages, and anonymized task context may be sent to Groq or Google Gemini. Task titles and subject names are replaced with labels before sending. Personal information you type into chat is not automatically anonymized. If unchecked, TAiM uses its rule-based response instead.</small></span></label>
-      <p class="assistant-notice mut small" id="notice">Your message is processed by your TAiM backend. Nothing is saved as a conversation.</p>
+      <label class="assistant-consent"><input type="checkbox" id="ai-consent" ${CONFIG.USE_MOCK ? 'disabled' : ''}> <span><strong>${CONFIG.USE_MOCK ? 'AI provider consent is unavailable in browser demo mode' : 'Allow AI processing for this message'}</strong><small>${CONFIG.USE_MOCK ? 'This demo uses keyword-based sample responses in your browser. Messages are not sent to the TAiM backend, Groq, or Google Gemini.' : 'Your current message, the six most recent conversation messages, and anonymized task context may be sent to Groq or Google Gemini. Task titles and subject names are replaced with labels before sending. Personal information you type into chat is not automatically anonymized. If unchecked, TAiM uses its rule-based response instead.'}</small></span></label>
+      <p class="assistant-notice mut small" id="notice">${CONFIG.USE_MOCK ? 'Browser demo mode: no backend or external AI provider is contacted. Nothing is saved as a conversation.' : 'Your message is processed by your TAiM backend. Nothing is saved as a conversation.'}</p>
     </section>`;
   const chat = $('#chat',el), form = $('#assistant-form',el), input = $('input[name="message"]',form);
   const consent = $('#ai-consent',el), sendButton = $('button[type="submit"]',form);
@@ -59,7 +60,9 @@ export default {title:'AI Assistant',render(el) {
   $('#clear-chat',el).onclick = () => {
     if (send.busy) return;
     log = [{role:'assistant',text:'Chat cleared. What would you like help with?'}];
-    $('#source',el).textContent = 'Not sent'; $('#notice',el).textContent = 'Your message is processed by your TAiM backend. Nothing is saved as a conversation.';
+    $('#source',el).textContent = 'Not sent'; $('#notice',el).textContent = CONFIG.USE_MOCK
+      ? 'Browser demo mode: no backend or external AI provider is contacted. Nothing is saved as a conversation.'
+      : 'Your message is processed by your TAiM backend. Nothing is saved as a conversation.';
     consent.checked = false; draw();
   };
   el.querySelectorAll('[data-prompt]').forEach(button => button.onclick = () => {

@@ -1,6 +1,6 @@
 // ALL data access goes through `api`. UI never calls fetch or touches mock data directly.
 import { CONFIG } from '../config.js';
-import { seed, KEYS, bootstrapMockV2, mockV2Request, mockInsights, mockPlannerAssist, MockHttpError } from './mockData.js';
+import { seed, KEYS, bootstrapMockV2, mockV2Request, mockInsights, mockPlannerAssist, MockHttpError, mockChatResponse } from './mockData.js';
 import { iso, addDays, daysUntil, dueText, fmtDate, topPick, sortByDue, today } from '../ui.js';
 export class ApiError extends Error { constructor(m, status) { super(m); this.status = status } }
 // ---- Firebase (real mode only; never loaded when USE_MOCK is true) ----
@@ -79,7 +79,7 @@ async function mock(method, path, body) {
       if (/first|priorit|start/.test(q)) { const t = topPick(d.tasks); reply = t ? `Based on your recorded tasks, start with "${t.title}" (${t.progress}% done, ${dueText(t.deadline).toLowerCase()}). Try a 25-minute session.` : 'You have no open tasks.' }
       else if (/due|deadline|soon/.test(q)) reply = open.length ? 'Upcoming: ' + sortByDue(open).slice(0, 3).map(t => `${t.title} (${fmtDate(t.deadline)})`).join('; ') + '.' : 'Nothing is due.';
       else reply = 'I can help with prioritizing tasks and deadlines. Try asking "What should I work on first?"';
-      return { mock: true, reply }
+      return mockChatResponse(reply);
     }
   }
   throw new ApiError('Not found: ' + method + ' ' + path, 404);
