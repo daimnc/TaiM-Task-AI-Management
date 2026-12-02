@@ -10,7 +10,7 @@ const api = source('../js/api/client.js');
 test('student management is registered only in the administrator workspace', () => {
   assert.match(main, /import students from '\.\/pages\/students\.js'/);
   assert.match(main, /\['students', 'Student Management'/);
-  assert.match(main, /new Set\(\['admin', 'students'\]\)/);
+  assert.match(main, /new Set\(\['admin', 'students', 'analytics'\]\)/);
 });
 
 test('student list supports search, status, registration date and pagination', () => {

@@ -13,7 +13,7 @@ export default {
                 ['Pending Tasks', data.pending_tasks, 'Not completed and not overdue'],
                 ['Overdue Tasks', data.overdue_tasks, 'Past deadline and not completed']
             ];
-            el.innerHTML = `<section class="page-head"><div><h2>System Overview</h2><p class="sub">A system-wide view of TAiM usage and task activity.</p></div><a class="btn primary" href="#/students">Manage Students</a></section>
+            el.innerHTML = `<section class="page-head"><div><h2>System Overview</h2><p class="sub">A system-wide view of TAiM usage and task activity.</p></div><div class="row"><a class="btn" href="#/students">Manage Students</a><a class="btn primary" href="#/analytics">Academic Analytics</a></div></section>
                 <div class="admin-stats">${cards.map(([label, value, note]) => `<article class="card stat"><span class="mut">${label}</span><b>${Number(value).toLocaleString()}</b><span class="mut">${note}</span></article>`).join('')}</div>
                 <p class="admin-footnote">Active users are non-disabled accounts that signed in during the last ${data.active_user_window_days} days. Task totals are calculated from the current V2 task collection.</p>`;
         });

@@ -132,6 +132,7 @@ export const api = {
   googleLogin: () => CONFIG.USE_MOCK ? Promise.reject(new ApiError('Google sign-in requires Firebase (USE_MOCK=false).')) : loadFirebase().then(m => m.google()).then(signedIn),
   getTasks: () => req('GET', '/tasks'),
   getAdminDashboard: () => req('GET', '/admin/dashboard'),
+  getAcademicAnalytics: () => real('GET', '/admin/analytics'),
   getAdminStudents: ({ search = '', pageSize = 25, cursor = 0 } = {}) => {
     const query = new URLSearchParams({ search, page_size: String(pageSize), cursor: String(cursor) });
     return real('GET', '/admin/students?' + query.toString());

@@ -145,7 +145,38 @@ tr.subs td{padding:0 8px 12px 28px;background:#fafaff}.subnote{font-size:12px;co
 @media(max-width:1000px){.admin-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.admin-stats{grid-template-columns:1fr}}
 
-.student-pagination{margin-top:16px}.student-pagination .row{align-items:center}.student-pagination .btn:disabled{opacity:.45;cursor:not-allowed}/* Phase 4.2: AI Insights card (Progress page) */
+.student-pagination{margin-top:16px}.student-pagination .row{align-items:center}.student-pagination .btn:disabled{opacity:.45;cursor:not-allowed}/* Phase 3 — administrator academic analytics */
+.analytics-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:16px}
+.analytics-summary .stat{min-width:0}
+.analytics-summary .stat b{font-size:28px}
+.analytics-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:16px}
+.analytics-panel{min-width:0;margin-bottom:16px}
+.analytics-grid .analytics-panel{margin-bottom:0}
+.analytics-panel h3{margin-bottom:5px}
+.analytics-panel h4{font-size:14px;margin:18px 0 10px}
+.analytics-empty{padding:22px 8px;text-align:center;color:var(--mut);font-size:13px}
+.analytics-columns{height:210px;display:flex;align-items:stretch;gap:10px;padding:18px 2px 0;border-bottom:1px solid var(--line);margin-top:8px}
+.analytics-column{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px}
+.analytics-column>b{font-size:11px;color:var(--ink)}
+.analytics-column-bar{display:block;width:min(34px,70%);min-height:0;background:var(--pur);border-radius:6px 6px 0 0}
+.analytics-column>small{font-size:10px;color:var(--mut);white-space:nowrap}
+.analytics-horizontal{display:grid;gap:12px;margin-top:16px}
+.analytics-horizontal-row{display:grid;grid-template-columns:minmax(72px,105px) minmax(40px,1fr) 28px;align-items:center;gap:9px;font-size:12px}
+.analytics-horizontal-row>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mut)}
+.analytics-horizontal-row>b{text-align:right;font-size:12px}
+.analytics-track,.analytics-rate-track{display:block;height:9px;background:var(--line);border-radius:20px;overflow:hidden}
+.analytics-track i,.analytics-rate-track i{display:block;height:100%;background:var(--pur);border-radius:20px}
+.analytics-rate-track{min-width:55px;height:7px}
+.analytics-note,.analytics-footnote{color:var(--mut);font-size:11px;line-height:1.55;margin-top:14px}
+.analytics-footnote{margin:0 0 18px}
+.analytics-productivity{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0}
+.analytics-productivity>div{padding:14px;background:var(--bg);border-radius:12px;display:grid;gap:6px}
+.analytics-productivity b{font-size:24px}
+@media(max-width:1000px){.analytics-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.analytics-grid{grid-template-columns:1fr}.analytics-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.analytics-summary{grid-template-columns:1fr}.analytics-productivity{grid-template-columns:1fr}.analytics-horizontal-row{grid-template-columns:80px minmax(30px,1fr) 24px}}
+
+/* Phase 4.2: AI Insights card (Progress page) */
 #ins{margin-bottom:18px}.ins-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}.ins-head h3{margin:0}
 .ins-out{margin-top:16px;min-width:0}.ins-result{display:flex;flex-direction:column;gap:14px}
 .ins-block{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:#fff}.ins-block.ai{background:#f7f6ff;border-color:#dcd8fb}.ins-block.facts-block{background:#fafbfe}
@@ -159,5 +190,3 @@ tr.subs td{padding:0 8px 12px 28px;background:#fafaff}.subnote{font-size:12px;co
 .facts{margin:0;display:grid;gap:2px}.facts>div{display:flex;justify-content:space-between;gap:16px;padding:4px 0;border-bottom:1px dashed var(--line);font-size:13px}.facts>div:last-child{border-bottom:0}
 .facts dt{color:var(--mut);min-width:0}.facts dd{margin:0;text-align:right;font-weight:600;min-width:0}
 @media(max-width:700px){.facts>div{flex-direction:column;gap:0}.facts dd{text-align:left}}
-
-

@@ -8,6 +8,7 @@ from functools import wraps
 from flask import Blueprint, current_app, g, jsonify, request
 
 import ai_provider
+import academic_analytics
 import assistant_ai
 import dates
 import fallback_ai
@@ -269,6 +270,17 @@ def get_admin_dashboard():
     from admin_dashboard import build_admin_dashboard
     user_lister = current_app.extensions["taim_auth_user_lister"]
     return jsonify(build_admin_dashboard(_db(), user_lister(), dates.today()))
+
+
+@api.get("/admin/analytics")
+@require_auth
+@require_admin
+@require_v2
+def get_admin_academic_analytics():
+    """System-wide academic analytics derived from existing student and task records."""
+    return jsonify(academic_analytics.build_academic_analytics(
+        _db(), current_app.extensions["taim_auth_user_lister"], dates.today()
+    ))
 
 
 # ---- Student management (administrator only) ----
