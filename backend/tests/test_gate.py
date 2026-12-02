@@ -18,7 +18,7 @@ GATED = [
     ("POST", "/api/tasks/abc/subtasks/xyz/reopen"), ("DELETE", "/api/tasks/abc/subtasks/xyz"),
     ("GET", "/api/settings"), ("PUT", "/api/settings"),
     ("GET", "/api/reminders/preferences"), ("PUT", "/api/reminders/preferences"),
-    ("GET", "/api/progress"), ("POST", "/api/ai/chat"),
+    ("GET", "/api/progress"), ("GET", "/api/dashboard"), ("POST", "/api/ai/chat"),
 ]
 
 
@@ -46,6 +46,7 @@ class GateDisabledTests(ApiTestCase):
 class GateEnabledTests(ApiTestCase):
     def test_routes_work_when_enabled(self):
         self.assertEqual(self.call("GET", "/api/tasks").status_code, 200)
+        self.assertEqual(self.call("GET", "/api/dashboard").status_code, 200)
         self.assertEqual(self.call("GET", "/api/subjects").status_code, 200)
 
 

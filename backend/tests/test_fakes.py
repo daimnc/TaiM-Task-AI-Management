@@ -65,6 +65,36 @@ class FakeFirestoreTests(unittest.TestCase):
         self.assertEqual([s.id for s in self.db.collection("users").stream()], ["real"])  # stream misses the ghost
         self.assertEqual(sorted(d.id for d in self.db.collection("users").list_documents()), ["ghost", "real"])
 
+    def test_read_metrics_track_document_gets_and_query_results(self):
+        self.db.reset_read_metrics()
+
+        self.db.collection("tasks").document("t0").get()
+        self.db.collection("tasks").document("missing").get()
+        results = list(self.db.collection("tasks").where("student_id", "==", "a").stream())
+
+        self.assertEqual(len(results), 2)
+        self.assertEqual(self.db.document_gets, 2)
+        self.assertEqual(self.db.transactional_document_gets, 0)
+        self.assertEqual(self.db.query_executions, 1)
+        self.assertEqual(self.db.query_documents_returned, 2)
+        self.assertEqual(self.db.query_log, [{
+            "collection": ("tasks",),
+            "filters": (("student_id", "a"),),
+            "order_by": (),
+            "limit": None,
+            "start_cursor": None,
+            "documents_returned": 2,
+        }])
+
+    def test_empty_query_is_counted_without_inventing_returned_documents(self):
+        self.db.reset_read_metrics()
+
+        self.assertEqual(list(self.db.collection("tasks").where("student_id", "==", "nobody").stream()), [])
+
+        self.assertEqual(self.db.query_executions, 1)
+        self.assertEqual(self.db.query_documents_returned, 0)
+        self.assertEqual(self.db.query_log[0]["documents_returned"], 0)
+
     def test_write_log_and_forbidden_paths(self):
         self.db.writes.clear()
         self.db.collection("tasks").document("t0").set({"student_id": "a"})
@@ -84,6 +114,16 @@ class FakeTransactionTests(unittest.TestCase):
         self.a = self.db.collection("docs").document("a")
         self.b = self.db.collection("docs").document("b")
         self.a.set({"n": 1})
+
+    def test_transactional_document_reads_are_counted_separately(self):
+        self.db.reset_read_metrics()
+
+        self.db.run_in_transaction(lambda txn: self.a.get(transaction=txn))
+
+        self.assertEqual(self.db.document_gets, 0)
+        self.assertEqual(self.db.transactional_document_gets, 1)
+        self.assertEqual(self.db.query_executions, 0)
+        self.assertEqual(self.db.query_documents_returned, 0)
 
     def test_commit_applies_the_buffered_writes_together(self):
         def work(txn):

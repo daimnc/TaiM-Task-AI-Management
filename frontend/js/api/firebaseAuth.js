@@ -52,3 +52,8 @@ export const logout = () => wrap(() => signOut(auth));
 // getIdToken() returns the cached token while valid and silently refreshes it when it is about to expire.
 export const getIdToken = () => wrap(async () => auth.currentUser ? auth.currentUser.getIdToken() : null);
 export const onChange = (cb, onError) => onAuthStateChanged(auth, cb, onError);
+// Read custom claims from the verified Firebase ID token for role-aware navigation only.
+export const getClaims = () => wrap(async () => {
+    if (!auth.currentUser) return {};
+    return (await auth.currentUser.getIdTokenResult()).claims || {};
+});

@@ -20,9 +20,12 @@ Ownership rules (mandatory):
   * A single task or subject is only reachable through get_owned_task / get_owned_subject. A document that is
     missing and a document that belongs to somebody else look identical (None -> 404), so existence is not leaked.
   * A task may only reference a subject the same student owns.
-Queries use equality filters only and sort in Python, so no composite Firestore index is needed.
+Unpaginated internal consumers retain the existing equality-only query and Python sort. The student task-list
+pagination endpoint uses the built-in document-name ordering with the existing student_id equality filter.
 """
+import base64
 import hashlib
+import json
 import re
 import secrets
 from datetime import datetime, timezone
@@ -313,6 +316,57 @@ def list_task_docs(db, uid):
 
 def list_tasks(db, uid):
     return [public_task(data) for _task_id, data in list_task_docs(db, uid)]
+
+
+TASK_PAGE_DEFAULT = 50
+TASK_PAGE_MAX = 100
+
+
+def _encode_task_cursor(task_id, uid):
+    owner = hashlib.sha256(uid.encode("utf-8")).hexdigest()[:16]
+    payload = json.dumps({"v": 1, "after": task_id, "owner": owner}, separators=(",", ":")).encode("utf-8")
+    return base64.urlsafe_b64encode(payload).decode("ascii").rstrip("=")
+
+
+def _decode_task_cursor(cursor, uid):
+    if not isinstance(cursor, str) or not cursor or len(cursor) > 512:
+        raise ApiError(422, "cursor: must be a valid task-page cursor.", errors={"cursor": "must be a valid task-page cursor."})
+    try:
+        padded = cursor + "=" * (-len(cursor) % 4)
+        payload = json.loads(base64.urlsafe_b64decode(padded.encode("ascii")).decode("utf-8"))
+        if not isinstance(payload, dict) or set(payload) != {"v", "after", "owner"} or payload["v"] != 1:
+            raise ValueError("invalid cursor payload")
+        task_id = payload["after"]
+        owner = hashlib.sha256(uid.encode("utf-8")).hexdigest()[:16]
+        if not valid_id(task_id) or payload["owner"] != owner:
+            raise ValueError("invalid cursor owner or task id")
+        return task_id
+    except (ValueError, TypeError, UnicodeError, json.JSONDecodeError):
+        raise ApiError(422, "cursor: must be a valid task-page cursor.", errors={"cursor": "must be a valid task-page cursor."})
+
+
+def list_task_page(db, uid, page_size=TASK_PAGE_DEFAULT, cursor=None):
+    """Return one stable, owner-scoped task page. Cursor ordering uses document IDs, not optional created_at fields."""
+    if isinstance(page_size, bool) or not isinstance(page_size, int) or not 1 <= page_size <= TASK_PAGE_MAX:
+        message = f"must be a whole number from 1 to {TASK_PAGE_MAX}."
+        raise ApiError(422, f"page_size: {message}", errors={"page_size": message})
+
+    after_id = _decode_task_cursor(cursor, uid) if cursor is not None else None
+    query = _tasks(db).where("student_id", "==", uid).order_by("__name__")
+    if after_id is not None:
+        query = query.start_after({"__name__": _tasks(db).document(after_id)})
+    snapshots = list(query.limit(page_size + 1).stream())
+    has_more = len(snapshots) > page_size
+    page = snapshots[:page_size]
+
+    tasks = []
+    for snap in page:
+        data = snap.to_dict() or {}
+        _validated_subtasks(data)
+        tasks.append(public_task(data))
+
+    next_cursor = _encode_task_cursor(page[-1].id, uid) if has_more and page else None
+    return {"tasks": tasks, "next_cursor": next_cursor}
 
 
 def _require_owned_subject(db, uid, subject_id):

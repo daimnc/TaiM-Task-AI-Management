@@ -138,7 +138,14 @@ tr.subs td{padding:0 8px 12px 28px;background:#fafaff}.subnote{font-size:12px;co
 @media(max-width:600px){.assistant-top{align-items:flex-start}.assistant-chat .msg{max-width:96%}.assistant-chatbar{flex-wrap:wrap}.assistant-chatbar input{flex-basis:100%}}
 
 
-/* Phase 4.2: AI Insights card (Progress page) */
+/* Phase 1: system-wide admin dashboard */
+.admin-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.admin-stats .stat{min-width:0}
+.admin-footnote{color:var(--mut);font-size:12px;line-height:1.6;margin-top:16px}
+@media(max-width:1000px){.admin-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.admin-stats{grid-template-columns:1fr}}
+
+.student-pagination{margin-top:16px}.student-pagination .row{align-items:center}.student-pagination .btn:disabled{opacity:.45;cursor:not-allowed}/* Phase 4.2: AI Insights card (Progress page) */
 #ins{margin-bottom:18px}.ins-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}.ins-head h3{margin:0}
 .ins-out{margin-top:16px;min-width:0}.ins-result{display:flex;flex-direction:column;gap:14px}
 .ins-block{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:#fff}.ins-block.ai{background:#f7f6ff;border-color:#dcd8fb}.ins-block.facts-block{background:#fafbfe}
@@ -152,4 +159,5 @@ tr.subs td{padding:0 8px 12px 28px;background:#fafaff}.subnote{font-size:12px;co
 .facts{margin:0;display:grid;gap:2px}.facts>div{display:flex;justify-content:space-between;gap:16px;padding:4px 0;border-bottom:1px dashed var(--line);font-size:13px}.facts>div:last-child{border-bottom:0}
 .facts dt{color:var(--mut);min-width:0}.facts dd{margin:0;text-align:right;font-weight:600;min-width:0}
 @media(max-width:700px){.facts>div{flex-direction:column;gap:0}.facts dd{text-align:left}}
+
 

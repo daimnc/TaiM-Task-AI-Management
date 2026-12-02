@@ -15,7 +15,7 @@ _BEARER = {"WWW-Authenticate": "Bearer"}
 
 def firebase_token_verifier(token):
     """Verify a Firebase ID token with the Admin SDK. Returns the decoded claims (includes 'uid')."""
-    return firebase_auth.verify_id_token(token, clock_skew_seconds=10)
+    return firebase_auth.verify_id_token(token, check_revoked=True, clock_skew_seconds=10)
 
 
 def _bearer_token():
@@ -52,4 +52,25 @@ def require_auth(view):
         g.user_claims = claims
         return view(*args, **kwargs)
 
+    return wrapper
+
+
+def require_admin(view):
+    """Require the Firebase custom claim admin=true on the verified ID token."""
+    @wraps(view)
+    def wrapper(*args, **kwargs):
+        if g.user_claims.get("admin") is not True:
+            raise ApiError(403, "Administrator access is required.")
+        return view(*args, **kwargs)
+    return wrapper
+
+
+
+def require_student(view):
+    """Prevent administrator accounts from using student-only application endpoints."""
+    @wraps(view)
+    def wrapper(*args, **kwargs):
+        if g.user_claims.get("admin") is True:
+            raise ApiError(403, "This feature is available to student accounts only.")
+        return view(*args, **kwargs)
     return wrapper

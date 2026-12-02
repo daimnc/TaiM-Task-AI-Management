@@ -4,7 +4,8 @@ import { taskCounts } from '../taskStats.js';
 const greet = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening' };
 export default {
     title: 'Dashboard', render(el) {
-        load(el, () => Promise.all([api.getTasks(), api.getProgress(), api.getSettings(), api.getSubjects()]), ([tasks, p, s, subjects]) => {
+        load(el, () => Promise.all([api.getDashboardData(), api.getSettings(), api.getSubjects()]), ([dashboard, s, subjects]) => {
+            const { tasks, progress: p } = dashboard;
             const c = taskCounts(tasks, iso(today())), act = sortByDue(tasks.filter(t => !isCompleted(t))), pick = topOpenTask(tasks), mins = s.sessionMinutes;
             const stat = (l, v, sub, cls = '') => `<div class="card stat ${cls}"><span class="mut">${l}</span><b>${v}</b><span class="mut">${sub}</span></div>`;
             const change = p.weeklyChange >= 0 ? `↑ ${p.weeklyChange}%` : `↓ ${Math.abs(p.weeklyChange)}%`;

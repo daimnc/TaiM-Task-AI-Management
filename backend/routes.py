@@ -5,7 +5,7 @@ Routes that use the students/subjects/tasks data are also behind the TAIM_ENABLE
 """
 from functools import wraps
 
-from flask import Blueprint, current_app, g, jsonify
+from flask import Blueprint, current_app, g, jsonify, request
 
 import ai_provider
 import assistant_ai
@@ -16,9 +16,10 @@ import insights_ai
 import planner_assist
 import planner_assist_ai
 import store
+import student_management
 from errors import ApiError
 from progress import build_progress
-from security import require_auth
+from security import require_admin, require_auth, require_student
 from validation import (CHAT_RULES, INSIGHTS_RULES, PLAN_RULES, PLANNER_ASSIST_RULES, REMINDER_RULES, SETTINGS_RULES, SUBJECT_RULES, TASK_CREATE_FORBIDDEN,
                         TASK_RULES, TASK_UPDATE_FORBIDDEN, TASK_UPDATE_RULES, read_json_object, reject_fields,
                         validate, validate_subtask_batch)
@@ -50,6 +51,7 @@ def _or_404(value, what):
 # ---- Subjects ----
 @api.get("/subjects")
 @require_auth
+@require_student
 @require_v2
 def list_subjects():
     return jsonify(store.list_subjects(_db(), g.uid))
@@ -57,6 +59,7 @@ def list_subjects():
 
 @api.post("/subjects")
 @require_auth
+@require_student
 @require_v2
 def create_subject():
     fields = validate(read_json_object(), SUBJECT_RULES)
@@ -66,6 +69,7 @@ def create_subject():
 
 @api.patch("/subjects/<subject_id>")
 @require_auth
+@require_student
 @require_v2
 def rename_subject(subject_id):
     fields = validate(read_json_object(), SUBJECT_RULES, partial=True)
@@ -74,6 +78,7 @@ def rename_subject(subject_id):
 
 @api.delete("/subjects/<subject_id>")
 @require_auth
+@require_student
 @require_v2
 def delete_subject(subject_id):
     _or_404(store.delete_subject(_db(), g.uid, subject_id) or None, "Subject")
@@ -83,13 +88,30 @@ def delete_subject(subject_id):
 # ---- Tasks ----
 @api.get("/tasks")
 @require_auth
+@require_student
 @require_v2
 def list_tasks():
     return jsonify(store.list_tasks(_db(), g.uid))
 
 
+@api.get("/tasks/page")
+@require_auth
+@require_student
+@require_v2
+def list_task_page():
+    unknown = set(request.args.keys()) - {"page_size", "cursor"}
+    if unknown:
+        raise ApiError(422, "Only page_size and cursor query parameters are supported.")
+    raw_size = request.args.get("page_size", str(store.TASK_PAGE_DEFAULT))
+    if not raw_size.isascii() or not raw_size.isdecimal():
+        message = f"must be a whole number from 1 to {store.TASK_PAGE_MAX}."
+        raise ApiError(422, f"page_size: {message}", errors={"page_size": message})
+    return jsonify(store.list_task_page(_db(), g.uid, int(raw_size), request.args.get("cursor")))
+
+
 @api.post("/tasks")
 @require_auth
+@require_student
 @require_v2
 def create_task():
     body = read_json_object()
@@ -101,6 +123,7 @@ def create_task():
 
 @api.patch("/tasks/<task_id>")
 @require_auth
+@require_student
 @require_v2
 def update_task(task_id):
     body = read_json_object()
@@ -111,6 +134,7 @@ def update_task(task_id):
 
 @api.post("/tasks/<task_id>/start")
 @require_auth
+@require_student
 @require_v2
 def start_task(task_id):
     return jsonify(_or_404(store.start_task(_db(), g.uid, task_id), "Task"))
@@ -118,6 +142,7 @@ def start_task(task_id):
 
 @api.post("/tasks/<task_id>/complete")
 @require_auth
+@require_student
 @require_v2
 def complete_task(task_id):
     return jsonify(_or_404(store.complete_task(_db(), g.uid, task_id, dates.today()), "Task"))
@@ -125,6 +150,7 @@ def complete_task(task_id):
 
 @api.post("/tasks/<task_id>/reopen")
 @require_auth
+@require_student
 @require_v2
 def reopen_task(task_id):
     return jsonify(_or_404(store.reopen_task(_db(), g.uid, task_id), "Task"))
@@ -132,6 +158,7 @@ def reopen_task(task_id):
 
 @api.delete("/tasks/<task_id>")
 @require_auth
+@require_student
 @require_v2
 def delete_task(task_id):
     _or_404(store.delete_task(_db(), g.uid, task_id) or None, "Task")
@@ -141,6 +168,7 @@ def delete_task(task_id):
 # ---- Subtasks (embedded in the parent task; every route answers with the updated PARENT task) ----
 @api.post("/tasks/<task_id>/subtasks")
 @require_auth
+@require_student
 @require_v2
 def add_subtasks(task_id):
     items = validate_subtask_batch(read_json_object())  # the whole batch is checked before anything is saved
@@ -149,6 +177,7 @@ def add_subtasks(task_id):
 
 @api.post("/tasks/<task_id>/subtasks/<subtask_id>/complete")
 @require_auth
+@require_student
 @require_v2
 def complete_subtask(task_id, subtask_id):
     return jsonify(_or_404(store.complete_subtask(_db(), g.uid, task_id, subtask_id, dates.today()), "Task"))
@@ -156,6 +185,7 @@ def complete_subtask(task_id, subtask_id):
 
 @api.post("/tasks/<task_id>/subtasks/<subtask_id>/reopen")
 @require_auth
+@require_student
 @require_v2
 def reopen_subtask(task_id, subtask_id):
     return jsonify(_or_404(store.reopen_subtask(_db(), g.uid, task_id, subtask_id, dates.today()), "Task"))
@@ -163,6 +193,7 @@ def reopen_subtask(task_id, subtask_id):
 
 @api.delete("/tasks/<task_id>/subtasks/<subtask_id>")
 @require_auth
+@require_student
 @require_v2
 def delete_subtask(task_id, subtask_id):
     return jsonify(_or_404(store.delete_subtask(_db(), g.uid, task_id, subtask_id, dates.today()), "Task"))
@@ -176,6 +207,7 @@ def _settings_view(student):
 
 @api.get("/settings")
 @require_auth
+@require_student
 @require_v2
 def get_settings():
     return jsonify(_settings_view(store.get_student(_db(), g.uid, g.user_claims)))
@@ -183,6 +215,7 @@ def get_settings():
 
 @api.put("/settings")
 @require_auth
+@require_student
 @require_v2
 def put_settings():
     changes = validate(read_json_object(), SETTINGS_RULES, partial=True)
@@ -195,6 +228,7 @@ def put_settings():
 # ---- Reminder preferences (stored on the student document) ----
 @api.get("/reminders/preferences")
 @require_auth
+@require_student
 @require_v2
 def get_reminder_preferences():
     return jsonify(store.get_student(_db(), g.uid, g.user_claims)["reminder_prefs"])
@@ -202,6 +236,7 @@ def get_reminder_preferences():
 
 @api.put("/reminders/preferences")
 @require_auth
+@require_student
 @require_v2
 def put_reminder_preferences():
     changes = validate(read_json_object(), REMINDER_RULES, partial=True)
@@ -209,9 +244,97 @@ def put_reminder_preferences():
     return jsonify(student["reminder_prefs"])
 
 
+# ---- Dashboard data ----
+@api.get("/dashboard")
+@require_auth
+@require_student
+@require_v2
+def get_dashboard_data():
+    """Return dashboard tasks and progress calculated from one owned-task retrieval."""
+    task_docs = store.list_task_docs(_db(), g.uid)
+    return jsonify({
+        "tasks": [store.public_task(data) for _task_id, data in task_docs],
+        "progress": build_progress(task_docs, dates.today()),
+    })
+
+
+
+# ---- Admin dashboard (system-wide, admin custom claim required) ----
+@api.get("/admin/dashboard")
+@require_auth
+@require_admin
+@require_v2
+def get_admin_dashboard():
+    """System-wide counts. Active users means a non-disabled account signed in within 30 days."""
+    from admin_dashboard import build_admin_dashboard
+    user_lister = current_app.extensions["taim_auth_user_lister"]
+    return jsonify(build_admin_dashboard(_db(), user_lister(), dates.today()))
+
+
+# ---- Student management (administrator only) ----
+@api.get("/admin/students")
+@require_auth
+@require_admin
+@require_v2
+def get_admin_students():
+    unknown = set(request.args.keys()) - {"search", "page_size", "cursor"}
+    if unknown:
+        raise ApiError(422, "Only search, page_size and cursor query parameters are supported.")
+    raw_size = request.args.get("page_size", "25")
+    raw_cursor = request.args.get("cursor", "0")
+    if not raw_size.isascii() or not raw_size.isdecimal():
+        raise ApiError(422, "page_size: must be a whole number.")
+    if not raw_cursor.isascii() or not raw_cursor.isdecimal():
+        raise ApiError(422, "cursor: must be a non-negative whole number.")
+    return jsonify(student_management.list_students(
+        _db(), current_app.extensions["taim_auth_user_lister"],
+        request.args.get("search", ""), int(raw_size), int(raw_cursor)
+    ))
+
+
+@api.patch("/admin/students/<student_id>")
+@require_auth
+@require_admin
+@require_v2
+def patch_admin_student(student_id):
+    body = read_json_object()
+    unknown = set(body) - {"full_name"}
+    if unknown:
+        raise ApiError(422, "Only the full_name profile field can be edited.")
+    fields = validate(body, {"full_name": (lambda value: _student_name(value), True, None)})
+    result = student_management.update_student_profile(
+        _db(), student_id, fields["full_name"],
+        current_app.extensions["taim_auth_user_getter"],
+        current_app.extensions["taim_auth_user_updater"],
+    )
+    return jsonify(result)
+
+
+def _student_name(value):
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("must be non-empty text.")
+    value = value.strip()
+    if len(value) > 80:
+        raise ValueError("must be 80 characters or fewer.")
+    return value
+
+
+@api.post("/admin/students/<student_id>/deactivate")
+@require_auth
+@require_admin
+@require_v2
+def post_deactivate_student(student_id):
+    return jsonify(student_management.deactivate_student(
+        student_id, g.uid,
+        current_app.extensions["taim_auth_user_getter"],
+        current_app.extensions["taim_auth_user_updater"],
+        current_app.extensions["taim_auth_token_revoker"],
+    ))
+
 # ---- Progress ----
 @api.get("/progress")
 @require_auth
+@require_student
 @require_v2
 def get_progress():
     return jsonify(build_progress(store.list_task_docs(_db(), g.uid), dates.today()))
@@ -247,6 +370,7 @@ def _plan_with_ai(fields, today):
 
 @api.post("/ai/plan")
 @require_auth
+@require_student
 def ai_plan():
     # Reads no stored data, so it is not behind the data-layout gate.
     fields = validate(read_json_object(), PLAN_RULES)
@@ -259,6 +383,7 @@ def ai_plan():
 
 @api.post("/ai/chat")
 @require_auth
+@require_student
 @require_v2
 def ai_chat():
     fields = validate(read_json_object(), CHAT_RULES)
@@ -302,6 +427,7 @@ def ai_chat():
 
 @api.post("/ai/insights")
 @require_auth
+@require_student
 @require_v2
 def ai_insights():
     """Phase 4.2. Facts are calculated here from the student's own tasks. Only with aiConsent: true and a configured
@@ -318,6 +444,7 @@ def ai_insights():
 
 @api.post("/ai/planner-assist")
 @require_auth
+@require_student
 @require_v2
 def ai_planner_assist():
     """Phase 4.3. The schedule, priorities and warnings are calculated here from the student's own tasks (read-only, nothing

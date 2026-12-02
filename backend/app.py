@@ -1,4 +1,5 @@
 from flask import Flask, jsonify
+from firebase_admin import auth as firebase_auth
 from flask_cors import CORS
 
 from ai_provider import RateLimiter, provider_from_config
@@ -39,6 +40,10 @@ def create_app(db=None, token_verifier=None, enable_v2=None, ai_provider=_FROM_C
 
     # Firebase is initialized once, inside firebase.py. Routes get Firestore from here.
     app.extensions["taim_db"] = db if db is not None else initialize_firebase()
+    app.extensions["taim_auth_user_lister"] = firebase_auth.list_users
+    app.extensions["taim_auth_user_getter"] = firebase_auth.get_user
+    app.extensions["taim_auth_user_updater"] = firebase_auth.update_user
+    app.extensions["taim_auth_token_revoker"] = firebase_auth.revoke_refresh_tokens
     app.extensions["taim_token_verifier"] = token_verifier or firebase_token_verifier
     app.extensions["taim_ai"] = provider_from_config(Config) if ai_provider is _FROM_CONFIG else ai_provider
     app.extensions["taim_ai_limiter"] = RateLimiter(Config.AI_RATE_PER_MINUTE, Config.AI_RATE_PER_DAY)

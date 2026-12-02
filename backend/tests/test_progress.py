@@ -27,6 +27,39 @@ class ProgressTests(ApiTestCase):
         self.assertEqual(p["weeklyCompletion"], [0] * 4)
         self.assertEqual(p["insightSource"], "rule-based")
 
+    def test_dashboard_returns_tasks_and_progress_from_the_same_data_contract(self):
+        done_id = self.add_task(title="Dashboard completed")["task_id"]
+        self.complete(done_id)
+        self.add_task(title="Dashboard open")
+
+        response = self.call("GET", "/api/dashboard")
+        self.assertEqual(response.status_code, 200)
+        payload = response.get_json()
+        self.assertEqual(set(payload), {"tasks", "progress"})
+        self.assertEqual({task["title"] for task in payload["tasks"]}, {"Dashboard completed", "Dashboard open"})
+        self.assertEqual(payload["progress"], self.progress())
+        self.assertEqual(payload["progress"]["completed"], 1)
+
+    def test_dashboard_load_uses_one_task_query_for_list_and_progress(self):
+        self.add_task(title="First dashboard task")
+        self.add_task(title="Second dashboard task")
+        self.db.reset_read_metrics()
+
+        response = self.call("GET", "/api/dashboard")
+
+        self.assertEqual(response.status_code, 200)
+        task_queries = [entry for entry in self.db.query_log if entry["collection"] == ("tasks",)]
+        self.assertEqual(len(task_queries), 1)
+        self.assertEqual(task_queries[0]["filters"], (("student_id", "alice"),))
+        self.assertEqual(task_queries[0]["documents_returned"], 2)
+        self.assertEqual(self.db.query_documents_returned, 2)
+
+    def test_dashboard_only_returns_the_authenticated_students_tasks(self):
+        own = self.add_task(title="Mine")
+        self.add_task("bob", title="Not mine")
+        payload = self.call("GET", "/api/dashboard", "alice").get_json()
+        self.assertEqual([task["task_id"] for task in payload["tasks"]], [own["task_id"]])
+
     def test_statistics_come_from_stored_tasks_and_status(self):
         self.complete(self.add_task(title="Done on time", deadline="2026-11-20")["task_id"])  # completed today (Mon)
         overdue = self.add_task(title="Overdue", deadline="2026-11-10")["task_id"]

@@ -18,7 +18,7 @@ PROTECTED = [
     ("POST", "/api/tasks/abc/start"), ("POST", "/api/tasks/abc/complete"), ("POST", "/api/tasks/abc/reopen"),
     ("GET", "/api/settings"), ("PUT", "/api/settings"),
     ("GET", "/api/reminders/preferences"), ("PUT", "/api/reminders/preferences"),
-    ("GET", "/api/progress"), ("POST", "/api/ai/plan"), ("POST", "/api/ai/chat"),
+    ("GET", "/api/progress"), ("GET", "/api/dashboard"), ("GET", "/api/tasks/page"), ("POST", "/api/ai/plan"), ("POST", "/api/ai/chat"),
 ]
 
 

@@ -549,6 +549,10 @@ export function mockV2Request(db, method, path, body, ctx = {}) {
       const h = db.history, open = db.tasks.filter(t => t.status !== 'completed');
       return { completionRate: h.completionRate, onTimeRate: h.onTimeRate, completed: h.completed + db.tasks.length - open.length, overdue: open.filter(t => t.deadline < today).length, weeklyChange: h.weeklyChange, weeklyProductivity: [...h.weeklyProductivity], weeklyCompletion: [...h.weeklyCompletion], insight: h.insight, insightSource: 'mock-sample' };
     }
+    case 'GET /dashboard': {
+      const h = db.history, open = db.tasks.filter(t => t.status !== 'completed');
+      return { tasks: db.tasks.map(publicTask), progress: { completionRate: h.completionRate, onTimeRate: h.onTimeRate, completed: h.completed + db.tasks.length - open.length, overdue: open.filter(t => t.deadline < today).length, weeklyChange: h.weeklyChange, weeklyProductivity: [...h.weeklyProductivity], weeklyCompletion: [...h.weeklyCompletion], insight: h.insight, insightSource: 'mock-sample' } };
+    }
     case 'POST /ai/plan': {
       const f = validateBody(readObj(body), PLAN_RULES), steps = ['Define scope and outline', 'Gather and review sources', 'Draft main sections', 'Revise and add citations', 'Final proofread and submit'];
       const span = Math.max(dayNumber(f.deadline) - dayNumber(today), 1), minutes = Math.round(f.hoursPerDay * 30);

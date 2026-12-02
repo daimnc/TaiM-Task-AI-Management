@@ -31,6 +31,7 @@ export const auth = {
   ready: () => startAuth(),
   onChange: f => { subs.add(f); return () => subs.delete(f) },
   async getToken() { if (CONFIG.USE_MOCK) return this.token; return (await loadFirebase()).getIdToken() },
+  async getClaims() { if (CONFIG.USE_MOCK) return {}; return (await loadFirebase()).getClaims() },
   async signOut() {
     if (CONFIG.USE_MOCK) { auth.clear(); return }
     // finally: even if Firebase's signOut fails, this tab must not keep believing the user is signed in.
@@ -68,6 +69,7 @@ async function mock(method, path, body) {
     case 'GET /reminders/preferences': return d.reminderPrefs;
     case 'PUT /reminders/preferences': d.reminderPrefs = { ...d.reminderPrefs, ...body }; save(); return d.reminderPrefs;
     case 'GET /progress': { const h = d.history, act = d.tasks.filter(t => t.progress < 100); return { completionRate: h.completionRate, onTimeRate: h.onTimeRate, completed: h.completed + d.tasks.length - act.length, overdue: act.filter(t => daysUntil(t.deadline) < 0).length, weeklyChange: h.weeklyChange, weeklyProductivity: h.weeklyProductivity, weeklyCompletion: h.weeklyCompletion, insight: h.insight } }
+    case 'GET /dashboard': { const h = d.history, act = d.tasks.filter(t => t.progress < 100); return { tasks: d.tasks, progress: { completionRate: h.completionRate, onTimeRate: h.onTimeRate, completed: h.completed + d.tasks.length - act.length, overdue: act.filter(t => daysUntil(t.deadline) < 0).length, weeklyChange: h.weeklyChange, weeklyProductivity: h.weeklyProductivity, weeklyCompletion: h.weeklyCompletion, insight: h.insight } } }
     case 'POST /ai/plan': {
       const steps = ['Define scope and outline', 'Gather and review sources', 'Draft main sections', 'Revise and add citations', 'Final proofread and submit'], n = steps.length, span = Math.max(daysUntil(body.deadline), 1), mins = Math.round((+body.hoursPerDay || 1) * 30);
       return { mock: true, subtasks: steps.map((title, i) => ({ title, dueDate: iso(addDays(Math.round(span * (i + 1) / n))), minutes: mins })) }
@@ -128,8 +130,27 @@ export const api = {
   login: b => CONFIG.USE_MOCK ? req('POST', '/auth/login', b) : loadFirebase().then(m => m.login(b.email, b.password)).then(signedIn),
   register: b => CONFIG.USE_MOCK ? req('POST', '/auth/register', b) : loadFirebase().then(m => m.register(b)).then(signedIn),
   googleLogin: () => CONFIG.USE_MOCK ? Promise.reject(new ApiError('Google sign-in requires Firebase (USE_MOCK=false).')) : loadFirebase().then(m => m.google()).then(signedIn),
-  getTasks: () => req('GET', '/tasks'), createTask: b => req('POST', '/tasks', b), updateTask: (id, b) => req('PATCH', '/tasks/' + id, b), deleteTask: id => req('DELETE', '/tasks/' + id),
-  getProgress: () => req('GET', '/progress'),
+  getTasks: () => req('GET', '/tasks'),
+  getAdminDashboard: () => req('GET', '/admin/dashboard'),
+  getAdminStudents: ({ search = '', pageSize = 25, cursor = 0 } = {}) => {
+    const query = new URLSearchParams({ search, page_size: String(pageSize), cursor: String(cursor) });
+    return real('GET', '/admin/students?' + query.toString());
+  },
+  updateAdminStudent: (id, body) => real('PATCH', '/admin/students/' + encodeURIComponent(id), body),
+  deactivateAdminStudent: id => real('POST', '/admin/students/' + encodeURIComponent(id) + '/deactivate'),
+  getTaskPage: async (pageSize = 50, cursor = null) => {
+    if (CONFIG.USE_MOCK) {
+      const all = await req('GET', '/tasks');
+      const ordered = [...all].sort((a, b) => String(a.task_id || a.id).localeCompare(String(b.task_id || b.id)));
+      const remaining = cursor ? ordered.filter(t => String(t.task_id || t.id) > cursor) : ordered;
+      const page = remaining.slice(0, pageSize);
+      return { tasks: page, next_cursor: remaining.length > pageSize ? String(page[page.length - 1].task_id || page[page.length - 1].id) : null };
+    }
+    const query = `?page_size=${encodeURIComponent(pageSize)}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
+    return real('GET', '/tasks/page' + query);
+  },
+  createTask: b => req('POST', '/tasks', b), updateTask: (id, b) => req('PATCH', '/tasks/' + id, b), deleteTask: id => req('DELETE', '/tasks/' + id),
+  getProgress: () => req('GET', '/progress'), getDashboardData: () => req('GET', '/dashboard'),
   getSettings: () => req('GET', '/settings'), saveSettings: b => req('PUT', '/settings', b),
   getReminderPrefs: () => req('GET', '/reminders/preferences'), saveReminderPrefs: b => req('PUT', '/reminders/preferences', b),
   planTask: b => req('POST', '/ai/plan', b), askAssistant: b => req('POST', '/ai/chat', b),

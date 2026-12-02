@@ -41,6 +41,7 @@ class FakeDocument:
         self._db.check_allowed(self._path)
         if transaction is not None:
             return transaction.get(self)
+        self._db.record_document_get()
         return FakeSnapshot(self.id, self._db.store.get(self._path))
 
     def set(self, data):
@@ -65,29 +66,51 @@ class FakeDocument:
 
 
 class FakeQuery:
-    def __init__(self, db, path, filters=(), max_results=None):
+    def __init__(self, db, path, filters=(), max_results=None, order_fields=(), start_cursor=None):
         self._db, self._path, self._filters, self._limit = db, path, tuple(filters), max_results
+        self._order_fields, self._start_cursor = tuple(order_fields), start_cursor
 
     def where(self, field, op, value):
         if op != "==":
             raise NotImplementedError("the fake Firestore only supports == filters")
-        return FakeQuery(self._db, self._path, self._filters + ((field, value),), self._limit)
+        return FakeQuery(self._db, self._path, self._filters + ((field, value),), self._limit,
+                         self._order_fields, self._start_cursor)
 
     def limit(self, count):
-        return FakeQuery(self._db, self._path, self._filters, count)
+        return FakeQuery(self._db, self._path, self._filters, count, self._order_fields, self._start_cursor)
+
+    def order_by(self, field_path, direction=None):
+        field = str(field_path)
+        return FakeQuery(self._db, self._path, self._filters, self._limit,
+                         self._order_fields + ((field, direction),), self._start_cursor)
+
+    def start_after(self, fields):
+        if not isinstance(fields, dict) or len(fields) != 1 or "__name__" not in fields:
+            raise ValueError("the fake Firestore supports document-name cursors only")
+        value = fields["__name__"]
+        cursor_id = value.id if isinstance(value, FakeDocument) else value
+        return FakeQuery(self._db, self._path, self._filters, self._limit,
+                         self._order_fields, cursor_id)
 
     def stream(self):
         self._db.check_allowed(self._path)
+        query_record = self._db.record_query(self._path, self._filters, self._order_fields,
+                                             self._limit, self._start_cursor)
         size = len(self._path) + 1
-        found = 0
-        for path, data in list(self._db.store.items()):
-            if len(path) != size or path[:-1] != self._path:
-                continue
-            if all(data.get(field) == value for field, value in self._filters):
-                yield FakeSnapshot(path[-1], data)
-                found += 1
-                if self._limit is not None and found >= self._limit:
-                    return
+        matches = [
+            (path, data) for path, data in list(self._db.store.items())
+            if len(path) == size and path[:-1] == self._path
+            and all(data.get(field) == value for field, value in self._filters)
+        ]
+        if self._order_fields and self._order_fields[0][0] == "__name__":
+            matches.sort(key=lambda item: item[0][-1])
+        if self._start_cursor is not None:
+            matches = [item for item in matches if item[0][-1] > self._start_cursor]
+        if self._limit is not None:
+            matches = matches[:self._limit]
+        for path, data in matches:
+            self._db.record_query_document(query_record)
+            yield FakeSnapshot(path[-1], data)
 
 
 class FakeCollection(FakeQuery):
@@ -149,6 +172,7 @@ class FakeTransaction:
     def get(self, ref):
         if self.ops:
             raise AssertionError("a transaction must read before it writes")
+        self._db.record_transactional_document_get()
         with self._db.lock:
             self.reads[ref._path] = self._db.versions.get(ref._path, 0)
             snap = FakeSnapshot(ref.id, self._db.store.get(ref._path))
@@ -177,6 +201,38 @@ class FakeFirestore:
         self.txn_attempts = 0  # total attempts made by run_in_transaction (for tests)
         self.forbidden = []  # path prefixes (tuples) that must never be read: any access raises AssertionError
         self.counter = itertools.count(1)
+        self.reset_read_metrics()
+
+    def reset_read_metrics(self):
+        """Clear read instrumentation without changing stored documents or write history."""
+        self.document_gets = 0
+        self.transactional_document_gets = 0
+        self.query_executions = 0
+        self.query_documents_returned = 0
+        self.query_log = []
+
+    def record_document_get(self):
+        self.document_gets += 1
+
+    def record_transactional_document_get(self):
+        self.transactional_document_gets += 1
+
+    def record_query(self, path, filters, order_fields=(), limit=None, start_cursor=None):
+        self.query_executions += 1
+        record = {
+            "collection": tuple(path),
+            "filters": tuple(filters),
+            "order_by": tuple(order_fields),
+            "limit": limit,
+            "start_cursor": start_cursor,
+            "documents_returned": 0,
+        }
+        self.query_log.append(record)
+        return record
+
+    def record_query_document(self, record):
+        self.query_documents_returned += 1
+        record["documents_returned"] += 1
 
     def check_allowed(self, path):
         for prefix in self.forbidden:
@@ -213,8 +269,11 @@ class FakeFirestore:
 
 
 def fake_verifier(token):
-    """'token-alice' is a valid token for user 'alice'. Anything else is rejected like an invalid Firebase token."""
-    if token.startswith("token-"):
-        uid = token[len("token-"):]
-        return {"uid": uid, "email": f"{uid}@example.com", "name": uid.capitalize()}
-    raise ValueError("invalid token")
+    """'token-alice' is valid; 'token-admin' additionally carries the admin custom claim."""
+    if not token.startswith("token-"):
+        raise ValueError("invalid token")
+    uid = token[len("token-"):]
+    claims = {"uid": uid, "email": f"{uid}@example.com", "name": uid.capitalize()}
+    if uid == "admin":
+        claims["admin"] = True
+    return claims
