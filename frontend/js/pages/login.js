@@ -15,14 +15,14 @@ export default {
       el.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { if (busy) return; mode = b.dataset.m; draw() });
       $('#f', el).onsubmit = async e => {
         e.preventDefault(); if (busy) return; busy = true; const go = $('#go', el), gg = $('#gg', el), err = $('#e', el); go.disabled = true; if (gg) gg.disabled = true; err.hidden = true;
-        try { const r = await (mode === 'signup' ? api.register : api.login)(Object.fromEntries(new FormData(e.target))); auth.set(r.token, r.user); const claims = await auth.getClaims(); location.hash = claims.admin === true ? '#/admin' : '#/dashboard' }
+        try { const intent = mode === 'signup' ? 'registration' : 'login'; const r = await (mode === 'signup' ? api.register : api.login)(Object.fromEntries(new FormData(e.target))); auth.set(r.token, r.user); try { await api.recordSessionActivity(intent) } catch (activityError) { console.warn('Session activity could not be recorded:', activityError.message) } const claims = await auth.getClaims(); location.hash = claims.admin === true ? '#/admin' : '#/dashboard' }
         catch (x) { err.textContent = x.message; err.hidden = false; go.disabled = false; if (gg) gg.disabled = false }
         busy = false
       };
       const gg = $('#gg', el);
       if (gg) gg.onclick = async () => {
         if (busy) return; busy = true; const go = $('#go', el), err = $('#e', el); gg.disabled = go.disabled = true; err.hidden = true;
-        try { const r = await api.googleLogin(); auth.set(r.token, r.user); const claims = await auth.getClaims(); location.hash = claims.admin === true ? '#/admin' : '#/dashboard' }
+        try { const r = await api.googleLogin(); auth.set(r.token, r.user); try { await api.recordSessionActivity('login') } catch (activityError) { console.warn('Session activity could not be recorded:', activityError.message) } const claims = await auth.getClaims(); location.hash = claims.admin === true ? '#/admin' : '#/dashboard' }
         catch (x) { err.textContent = x.message; err.hidden = false; gg.disabled = go.disabled = false }
         busy = false
       };

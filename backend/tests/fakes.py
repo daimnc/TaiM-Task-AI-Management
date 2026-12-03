@@ -71,9 +71,9 @@ class FakeQuery:
         self._order_fields, self._start_cursor = tuple(order_fields), start_cursor
 
     def where(self, field, op, value):
-        if op != "==":
-            raise NotImplementedError("the fake Firestore only supports == filters")
-        return FakeQuery(self._db, self._path, self._filters + ((field, value),), self._limit,
+        if op not in {"==", ">=", "<=", ">", "<"}:
+            raise NotImplementedError(f"unsupported fake Firestore operator: {op}")
+        return FakeQuery(self._db, self._path, self._filters + ((field, op, value),), self._limit,
                          self._order_fields, self._start_cursor)
 
     def limit(self, count):
@@ -85,27 +85,74 @@ class FakeQuery:
                          self._order_fields + ((field, direction),), self._start_cursor)
 
     def start_after(self, fields):
-        if not isinstance(fields, dict) or len(fields) != 1 or "__name__" not in fields:
-            raise ValueError("the fake Firestore supports document-name cursors only")
-        value = fields["__name__"]
-        cursor_id = value.id if isinstance(value, FakeDocument) else value
+        if isinstance(fields, FakeSnapshot):
+            snapshot_data = fields.to_dict() or {}
+            cursor_values = {"timestamp": snapshot_data.get("timestamp"), "__name__": fields.id}
+        else:
+            if not isinstance(fields, dict) or "__name__" not in fields:
+                raise ValueError("the fake Firestore requires a document-name cursor")
+            value = fields["__name__"]
+            cursor_id = value.id if isinstance(value, FakeDocument) else value
+            cursor_values = dict(fields)
+            cursor_values["__name__"] = cursor_id
         return FakeQuery(self._db, self._path, self._filters, self._limit,
-                         self._order_fields, cursor_id)
+                         self._order_fields, cursor_values)
 
     def stream(self):
         self._db.check_allowed(self._path)
-        query_record = self._db.record_query(self._path, self._filters, self._order_fields,
+        visible_filters = tuple((field, value) if op == "==" else (field, op, value)
+                                 for field, op, value in self._filters)
+        query_record = self._db.record_query(self._path, visible_filters, self._order_fields,
                                              self._limit, self._start_cursor)
         size = len(self._path) + 1
+        def matches_filter(data, field, op, value):
+            actual = data.get(field)
+            if op == "==": return actual == value
+            if actual is None: return False
+            try:
+                if op == ">=": return actual >= value
+                if op == "<=": return actual <= value
+                if op == ">": return actual > value
+                if op == "<": return actual < value
+            except TypeError:
+                return False
+            return False
+
         matches = [
             (path, data) for path, data in list(self._db.store.items())
             if len(path) == size and path[:-1] == self._path
-            and all(data.get(field) == value for field, value in self._filters)
+            and all(matches_filter(data, field, op, value) for field, op, value in self._filters)
         ]
-        if self._order_fields and self._order_fields[0][0] == "__name__":
-            matches.sort(key=lambda item: item[0][-1])
+        if self._order_fields:
+            descending = str(self._order_fields[0][1]).upper() == "DESCENDING"
+            matches.sort(key=lambda item: item[0][-1], reverse=descending)
+            for field, direction in reversed(self._order_fields):
+                if field != "__name__":
+                    matches.sort(key=lambda item: item[1].get(field), reverse=str(direction).upper() == "DESCENDING")
         if self._start_cursor is not None:
-            matches = [item for item in matches if item[0][-1] > self._start_cursor]
+            cursor = self._start_cursor
+            if isinstance(cursor, dict) and "timestamp" in cursor:
+                # Activity-log queries order by timestamp and then document ID.
+                stamp, cursor_id = cursor["timestamp"], cursor["__name__"]
+                descending = bool(self._order_fields and str(self._order_fields[0][1]).upper() == "DESCENDING")
+                if descending:
+                    matches = [item for item in matches if (item[1].get("timestamp"), item[0][-1]) < (stamp, cursor_id)]
+                else:
+                    matches = [item for item in matches if (item[1].get("timestamp"), item[0][-1]) > (stamp, cursor_id)]
+            elif isinstance(cursor, dict) and "__name__" in cursor:
+                # Existing task pagination passes a document reference under __name__.
+                # Normalize it to its ID before comparing; comparing the dict itself
+                # with a string caused the pagination regression.
+                cursor_value = cursor["__name__"]
+                cursor_id = cursor_value.id if isinstance(cursor_value, FakeDocument) else cursor_value
+                descending = bool(self._order_fields and str(self._order_fields[0][1]).upper() == "DESCENDING")
+                if descending:
+                    matches = [item for item in matches if item[0][-1] < cursor_id]
+                else:
+                    matches = [item for item in matches if item[0][-1] > cursor_id]
+            else:
+                # Preserve support for legacy scalar document-name cursors.
+                matches = [item for item in matches if item[0][-1] > cursor]
         if self._limit is not None:
             matches = matches[:self._limit]
         for path, data in matches:

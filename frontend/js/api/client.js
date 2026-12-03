@@ -130,6 +130,16 @@ export const api = {
   login: b => CONFIG.USE_MOCK ? req('POST', '/auth/login', b) : loadFirebase().then(m => m.login(b.email, b.password)).then(signedIn),
   register: b => CONFIG.USE_MOCK ? req('POST', '/auth/register', b) : loadFirebase().then(m => m.register(b)).then(signedIn),
   googleLogin: () => CONFIG.USE_MOCK ? Promise.reject(new ApiError('Google sign-in requires Firebase (USE_MOCK=false).')) : loadFirebase().then(m => m.google()).then(signedIn),
+  recordSessionActivity: intent => CONFIG.USE_MOCK ? Promise.resolve({ mock: true }) : real('POST', '/activity/session', { intent }),
+  getAdminActivityLogs: ({ eventType = '', search = '', startDate = '', endDate = '', pageSize = 25, cursor = '' } = {}) => {
+    const query = new URLSearchParams({ page_size: String(pageSize) });
+    if (eventType) query.set('event_type', eventType);
+    if (search) query.set('search', search);
+    if (startDate) query.set('start_date', startDate);
+    if (endDate) query.set('end_date', endDate);
+    if (cursor) query.set('cursor', cursor);
+    return real('GET', '/admin/activity-logs?' + query.toString());
+  },
   getTasks: () => req('GET', '/tasks'),
   getAdminDashboard: () => req('GET', '/admin/dashboard'),
   getAcademicAnalytics: () => real('GET', '/admin/analytics'),

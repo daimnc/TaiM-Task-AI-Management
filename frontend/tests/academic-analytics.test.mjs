@@ -12,7 +12,7 @@ test('Academic Analytics is registered only in the administrator workspace', () 
     assert.match(main, /import analytics from '\.\/pages\/analytics\.js'/);
     assert.match(main, /students, analytics, planner/);
     assert.match(main, /\['analytics', 'Academic Analytics'/);
-    assert.match(main, /new Set\(\['admin', 'students', 'analytics'\]\)/);
+    assert.match(main, /new Set\(\['admin', 'students', 'analytics', 'activity'\]\)/);
 });
 
 test('analytics page consumes the protected API and renders all three requested areas', () => {

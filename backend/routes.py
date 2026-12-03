@@ -9,6 +9,7 @@ from flask import Blueprint, current_app, g, jsonify, request
 
 import ai_provider
 import academic_analytics
+import activity_logs
 import assistant_ai
 import dates
 import fallback_ai
@@ -260,6 +261,70 @@ def get_dashboard_data():
 
 
 
+# ---- Activity logging and administrator audit history ----
+def _auth_metadata_millis(user, field):
+    value = getattr(getattr(user, "user_metadata", None), field, None)
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return int(value)
+    return None
+
+
+@api.post("/activity/session")
+@require_auth
+@require_v2
+def post_session_activity():
+    """Record a verified login; registration is recorded only when Firebase metadata confirms it."""
+    body = read_json_object()
+    unknown = set(body) - {"intent"}
+    if unknown:
+        raise ApiError(422, "Only the intent field is accepted.")
+    intent = body.get("intent", "login")
+    if intent not in {"login", "registration"}:
+        raise ApiError(422, "intent: must be login or registration.")
+
+    auth_time = g.user_claims.get("auth_time")
+    if isinstance(auth_time, bool) or not isinstance(auth_time, (int, float)) or auth_time <= 0:
+        raise ApiError(401, "The authenticated session does not contain a valid sign-in time.")
+
+    try:
+        user = current_app.extensions["taim_auth_user_getter"](g.uid)
+    except Exception as problem:
+        current_app.logger.warning("Could not retrieve Firebase user metadata for activity logging (%s).", type(problem).__name__)
+        raise ApiError(503, "Could not verify account metadata for activity logging. Please try again.")
+
+    if getattr(user, "disabled", False):
+        raise ApiError(403, "This account is disabled.")
+    role = "admin" if g.user_claims.get("admin") is True else "student"
+    email = getattr(user, "email", None) or g.user_claims.get("email", "") or ""
+    from datetime import datetime, timezone
+    login_time = datetime.fromtimestamp(float(auth_time), tz=timezone.utc)
+
+    try:
+        login_created = activity_logs.record_event(
+            _db(), event_type="user_login", actor_uid=g.uid, actor_role=role, actor_email=email,
+            target_uid=g.uid, target_email=email, description="Successful account login", timestamp=login_time,
+        )
+        registration_confirmed = False
+        if role == "student":
+            created_ms = _auth_metadata_millis(user, "creation_timestamp")
+            # Firebase account creation and the signed auth_time must be close. This detects
+            # first-time Google sign-ins too, without trusting the browser's event label.
+            if created_ms is not None and abs((created_ms / 1000) - float(auth_time)) <= 600:
+                activity_logs.record_event(
+                    _db(), event_type="account_registered", actor_uid=g.uid, actor_role=role,
+                    actor_email=email, target_uid=g.uid, target_email=email,
+                    description="New student account registered",
+                    timestamp=datetime.fromtimestamp(created_ms / 1000, tz=timezone.utc),
+                )
+                registration_confirmed = True
+    except Exception as problem:
+        current_app.logger.error("Activity event write failed (%s).", type(problem).__name__)
+        raise ApiError(503, "Authentication succeeded, but its activity record could not be saved. Please try again later.")
+
+    return jsonify({"login_recorded": True, "login_created": login_created,
+                    "registration_recorded": registration_confirmed})
+
+
 # ---- Admin dashboard (system-wide, admin custom claim required) ----
 @api.get("/admin/dashboard")
 @require_auth
@@ -319,6 +384,15 @@ def patch_admin_student(student_id):
         current_app.extensions["taim_auth_user_getter"],
         current_app.extensions["taim_auth_user_updater"],
     )
+    try:
+        activity_logs.record_event(
+            _db(), event_type="student_updated", actor_uid=g.uid, actor_role="admin",
+            actor_email=g.user_claims.get("email", ""), target_uid=result["student_id"],
+            target_email=result.get("email", ""), description="Student profile updated", stable=False,
+        )
+    except Exception as problem:
+        current_app.logger.error("Student profile update succeeded but audit logging failed (%s).", type(problem).__name__)
+        raise ApiError(503, "Student profile was updated, but its activity record could not be saved. Contact an administrator.")
     return jsonify(result)
 
 
@@ -336,11 +410,43 @@ def _student_name(value):
 @require_admin
 @require_v2
 def post_deactivate_student(student_id):
-    return jsonify(student_management.deactivate_student(
+    result = student_management.deactivate_student(
         student_id, g.uid,
         current_app.extensions["taim_auth_user_getter"],
         current_app.extensions["taim_auth_user_updater"],
         current_app.extensions["taim_auth_token_revoker"],
+    )
+    changed = result.pop("_changed", False)
+    if changed:
+        try:
+            activity_logs.record_event(
+                _db(), event_type="student_deactivated", actor_uid=g.uid, actor_role="admin",
+                actor_email=g.user_claims.get("email", ""), target_uid=result["student_id"],
+                target_email=result.get("email", ""), description="Student account deactivated", stable=False,
+            )
+        except Exception as problem:
+            current_app.logger.error("Student deactivation succeeded but audit logging failed (%s).", type(problem).__name__)
+            raise ApiError(503, "Student account was deactivated, but its activity record could not be saved. Contact an administrator.")
+    result.pop("email", None)
+    return jsonify(result)
+
+
+@api.get("/admin/activity-logs")
+@require_auth
+@require_admin
+@require_v2
+def get_admin_activity_logs():
+    allowed = {"event_type", "search", "start_date", "end_date", "page_size", "cursor"}
+    unknown = set(request.args.keys()) - allowed
+    if unknown:
+        raise ApiError(422, "Unsupported activity log query parameter.")
+    raw_size = request.args.get("page_size", str(activity_logs.PAGE_SIZE_DEFAULT))
+    if not raw_size.isascii() or not raw_size.isdecimal():
+        raise ApiError(422, "page_size: must be a whole number.")
+    return jsonify(activity_logs.list_events(
+        _db(), event_type=request.args.get("event_type", ""), search=request.args.get("search", ""),
+        start_date=request.args.get("start_date", ""), end_date=request.args.get("end_date", ""),
+        page_size=int(raw_size), cursor=request.args.get("cursor", ""),
     ))
 
 # ---- Progress ----

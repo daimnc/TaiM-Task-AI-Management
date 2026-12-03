@@ -92,7 +92,8 @@ def update_student_profile(db, uid, full_name, user_getter, user_updater):
     if not profile.get("created_at"):
         profile["created_at"] = _timestamp(getattr(getattr(user, "user_metadata", None), "creation_timestamp", None))
     ref.set(profile)
-    return {"student_id": uid, "full_name": full_name, "email": profile["email"]}
+    return {"student_id": uid, "full_name": full_name,
+            "email": getattr(user, "email", None) or profile["email"]}
 
 
 def deactivate_student(uid, actor_uid, user_getter, user_updater, token_revoker):
@@ -107,7 +108,9 @@ def deactivate_student(uid, actor_uid, user_getter, user_updater, token_revoker)
     if (getattr(user, "custom_claims", None) or {}).get("admin") is True:
         raise ApiError(404, "Student account not found.")
     if getattr(user, "disabled", False):
-        return {"student_id": uid, "status": "deactivated"}
+        return {"student_id": uid, "status": "deactivated", "_changed": False,
+                "email": getattr(user, "email", None) or ""}
     user_updater(uid, disabled=True)
     token_revoker(uid)
-    return {"student_id": uid, "status": "deactivated"}
+    return {"student_id": uid, "status": "deactivated", "_changed": True,
+            "email": getattr(user, "email", None) or ""}

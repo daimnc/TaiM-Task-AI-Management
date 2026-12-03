@@ -2,12 +2,12 @@ import { auth } from './api/client.js';
 import { CONFIG } from './config.js';
 import { esc } from './ui.js';
 import landing from './pages/landing.js'; import login from './pages/login.js'; import dashboard from './pages/dashboard.js'; import tasks from './pages/tasks.js'; import planner from './pages/planner.js';
-import admin from './pages/admin.js'; import students from './pages/students.js'; import analytics from './pages/analytics.js'; import calendar from './pages/calendar.js'; import reminders from './pages/reminders.js'; import progress from './pages/progress.js'; import assistant from './pages/assistant.js'; import settings from './pages/settings.js'; import subjects from './pages/subjects.js'; import pomodoro from './pages/pomodoro.js';
-const pages = { '': landing, login, dashboard, tasks, subjects, admin, students, analytics, planner, calendar, reminders, pomodoro, progress, assistant, settings };
+import admin from './pages/admin.js'; import students from './pages/students.js'; import analytics from './pages/analytics.js'; import activity from './pages/activity.js'; import calendar from './pages/calendar.js'; import reminders from './pages/reminders.js'; import progress from './pages/progress.js'; import assistant from './pages/assistant.js'; import settings from './pages/settings.js'; import subjects from './pages/subjects.js'; import pomodoro from './pages/pomodoro.js';
+const pages = { '': landing, login, dashboard, tasks, subjects, admin, students, analytics, planner, activity, calendar, reminders, pomodoro, progress, assistant, settings };
 const STUDENT_NAV = [['dashboard', 'Dashboard', '▦'], ['tasks', 'My Tasks', '☷'], ['subjects', 'Subjects', '▤'], ['planner', 'AI Task Planner', '✦'], ['calendar', 'Academic Calendar', '◫'], ['reminders', 'Smart Reminders', '◷'], ['pomodoro', 'Pomodoro Timer', '◔'], ['progress', 'My Progress', '▥'], ['assistant', 'AI Assistant', '✧'], ['settings', 'Settings', '⚙']];
 // Only implemented admin pages appear here. Later phases can add their pages without exposing student tools.
-const ADMIN_NAV = [['admin', 'Admin Dashboard', '▦'], ['students', 'Student Management', '♙'], ['analytics', 'Academic Analytics', '▥']];
-const ADMIN_PAGES = new Set(['admin', 'students', 'analytics']);
+const ADMIN_NAV = [['admin', 'Admin Dashboard', '▦'], ['students', 'Student Management', '♙'], ['analytics', 'Academic Analytics', '▥'], ['activity', 'Activity Logs', '◷']];
+const ADMIN_PAGES = new Set(['admin', 'students', 'analytics', 'activity']);
 const app = document.getElementById('app');
 const setNav = o => { const sb = document.getElementById('sb'); if (!sb) return; sb.classList.toggle('open', o); document.getElementById('scrim')?.classList.toggle('on', o); document.body.classList.toggle('lock', o); document.getElementById('menu')?.setAttribute('aria-expanded', o) };
 addEventListener('keydown', e => { if (e.key === 'Escape') setNav(false) });
