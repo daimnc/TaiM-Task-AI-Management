@@ -9,7 +9,7 @@ export const ASSIST_CARD = `<div class="card" id="pa"><div class="ins-head"><h3>
  <div class="row"><label>Time per day<select id="pa-hours">${opts([0.5, 1, 2, 3, 4], 2, h => h < 1 ? '30 min / day' : h + ' hour' + (h === 1 ? '' : 's') + ' / day')}</select></label><label>Plan for<select id="pa-days">${opts([3, 7, 14], 7, d => d + ' days')}</select></label></div>
  <div class="consent"><label class="cons"><input type="checkbox" id="pa-consent" aria-describedby="pa-info"><span>I agree that an anonymized summary of my plan may be sent to Groq and, if needed, Google Gemini to write the coaching note.</span></label>
   <small class="hint" id="pa-info">Optional. If you agree, TAiM sends anonymous task and subject labels (such as T1 and S1), importance and task status, relative days until deadlines, estimated minutes and estimate types, plus scheduling and risk indicators. It may also send aggregate counts, capacity figures, and yes/no workload flags. Task titles, subject names, your name, email, account identifiers, and calendar dates are never sent. Without the tick, rule-based coaching is shown and nothing is sent. Tick the box again for each new request.</small></div>
- <button class="btn primary" id="pa-gen" type="button">✦ Plan my time</button>
+ <button class="btn primary ai" id="pa-gen" type="button">Plan my time</button>
  <div id="pa-out" class="ins-out" aria-live="polite"><div class="state">Choose Plan my time to see your next task and schedule.</div></div></div>`;
 
 export function wireAssist(el) {

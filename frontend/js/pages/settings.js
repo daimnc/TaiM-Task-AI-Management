@@ -1,6 +1,6 @@
 import {api,auth} from '../api/client.js';
 import {$,load,esc,toast,cleanName} from '../ui.js';
-export default{title:'Settings',render(el){load(el,api.getSettings,s=>{
+export default{skeleton:'list',title:'Settings',render(el){load(el,api.getSettings,s=>{
  el.innerHTML=`<div class="page-head"><div><h2>Settings</h2><p class="sub">Manage your planning preferences.</p></div></div>
  <form class="card narrow" id="f"><h3>Profile</h3><label>Name<input name="full_name" required maxlength="80" value="${esc(s.full_name)}"></label>
  <h3 style="margin-top:10px">Planning Preferences</h3>

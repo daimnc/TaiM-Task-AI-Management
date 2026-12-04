@@ -1,12 +1,12 @@
 import { auth } from './api/client.js';
 import { CONFIG } from './config.js';
-import { esc } from './ui.js';
+import { esc, icon, skeleton } from './ui.js';
 import landing from './pages/landing.js'; import login from './pages/login.js'; import dashboard from './pages/dashboard.js'; import tasks from './pages/tasks.js'; import planner from './pages/planner.js';
 import admin from './pages/admin.js'; import students from './pages/students.js'; import analytics from './pages/analytics.js'; import activity from './pages/activity.js'; import calendar from './pages/calendar.js'; import reminders from './pages/reminders.js'; import progress from './pages/progress.js'; import assistant from './pages/assistant.js'; import settings from './pages/settings.js'; import subjects from './pages/subjects.js'; import pomodoro from './pages/pomodoro.js';
 const pages = { '': landing, login, dashboard, tasks, subjects, admin, students, analytics, planner, activity, calendar, reminders, pomodoro, progress, assistant, settings };
-const STUDENT_NAV = [['dashboard', 'Dashboard', '▦'], ['tasks', 'My Tasks', '☷'], ['subjects', 'Subjects', '▤'], ['planner', 'AI Task Planner', '✦'], ['calendar', 'Academic Calendar', '◫'], ['reminders', 'Smart Reminders', '◷'], ['pomodoro', 'Pomodoro Timer', '◔'], ['progress', 'My Progress', '▥'], ['assistant', 'AI Assistant', '✧'], ['settings', 'Settings', '⚙']];
+const STUDENT_NAV = [['dashboard', 'Dashboard', 'dashboard'], ['tasks', 'My Tasks', 'tasks'], ['subjects', 'Subjects', 'book'], ['planner', 'AI Task Planner', 'spark'], ['calendar', 'Academic Calendar', 'calendar'], ['reminders', 'Smart Reminders', 'bell'], ['pomodoro', 'Pomodoro Timer', 'timer'], ['progress', 'My Progress', 'chart'], ['assistant', 'AI Assistant', 'chat'], ['settings', 'Settings', 'sliders']];
 // Only implemented admin pages appear here. Later phases can add their pages without exposing student tools.
-const ADMIN_NAV = [['admin', 'Admin Dashboard', '▦'], ['students', 'Student Management', '♙'], ['analytics', 'Academic Analytics', '▥'], ['activity', 'Activity Logs', '◷']];
+const ADMIN_NAV = [['admin', 'Admin Dashboard', 'dashboard'], ['students', 'Student Management', 'users'], ['analytics', 'Academic Analytics', 'chart'], ['activity', 'Activity Logs', 'pulse']];
 const ADMIN_PAGES = new Set(['admin', 'students', 'analytics', 'activity']);
 const app = document.getElementById('app');
 const setNav = o => { const sb = document.getElementById('sb'); if (!sb) return; sb.classList.toggle('open', o); document.getElementById('scrim')?.classList.toggle('on', o); document.body.classList.toggle('lock', o); document.getElementById('menu')?.setAttribute('aria-expanded', o) };
@@ -49,20 +49,22 @@ async function route() {
 
     const nav = isAdmin ? ADMIN_NAV : STUDENT_NAV;
     const accountLabel = isAdmin ? 'Administrator account' : 'Student account';
-    app.innerHTML = `<div class="shell"><div class="scrim" id="scrim"></div><aside class="sidebar" id="sb" aria-label="Sidebar"><button class="sb-close" id="sbx" aria-label="Close menu">✕</button><div class="logo"><span>T</span>TAiM</div>${nav.map(([p, l, i]) => `<a href="#/${p}" data-nav="${p}" class="${p === path ? 'on' : ''}">${i} ${l}</a>`).join('')}<button class="out" id="out">⎋ Log out</button></aside>
- <div class="main"><header class="top"><button class="menu" id="menu" aria-label="Open menu" aria-expanded="false" aria-controls="sb">☰</button><div><small>${isAdmin ? 'TAiM ADMINISTRATION' : 'TAiM WORKSPACE'}</small><h1>${page.title}</h1></div><span class="who"><span class="avatar">${esc((auth.user?.name || (isAdmin ? 'A' : 'S'))[0].toUpperCase())}</span><span class="mut">${esc(accountLabel)}</span></span></header><main id="view"></main></div></div>`;
+    app.innerHTML = `<button class="skip" id="skip" type="button">Skip to main content</button><div class="shell"><div class="scrim" id="scrim"></div><aside class="sidebar" id="sb" aria-label="Sidebar"><button class="sb-close" id="sbx" aria-label="Close menu">${icon('x')}</button><div class="logo"><span>T</span>TAiM</div>${nav.map(([p, l, i]) => `<a href="#/${p}" data-nav="${p}" class="${p === path ? 'on' : ''}"${p === path ? ' aria-current="page"' : ''}>${icon(i)}<span>${l}</span></a>`).join('')}<button class="out" id="out">${icon('logout')}<span>Log out</span></button></aside>
+ <div class="main"><header class="top"><button class="menu" id="menu" aria-label="Open menu" aria-expanded="false" aria-controls="sb">${icon('menu', 22)}</button><div><small>${isAdmin ? 'TAiM ADMINISTRATION' : 'TAiM WORKSPACE'}</small><h1>${page.title}</h1></div><span class="who"><span class="avatar">${esc((auth.user?.name || (isAdmin ? 'A' : 'S'))[0].toUpperCase())}</span><span class="mut">${esc(accountLabel)}</span></span></header><main id="view" tabindex="-1"></main></div></div>`;
+    document.getElementById('skip').onclick = () => document.getElementById('view').focus();
     document.getElementById('menu').onclick = () => setNav(true);
     document.getElementById('sbx').onclick = document.getElementById('scrim').onclick = () => setNav(false);
     document.getElementById('sb').querySelectorAll('a').forEach(a => a.onclick = () => setNav(false));
     document.getElementById('out').onclick = async () => { try { await auth.signOut() } catch { } redirect('#/login') };
-    page.render(document.getElementById('view'), q);
+    const view = document.getElementById('view'); view.dataset.sk = page.skeleton || 'list';
+    page.render(view, q);
 }
 addEventListener('hashchange', route);
 // Mock mode starts immediately. Real mode waits for Firebase to restore the signed-in user.
 const hashPath = () => location.hash.replace(/^#\/?/, '').split('?')[0];
 if (CONFIG.USE_MOCK) route();
 else {
-    app.innerHTML = '<div class="state">Loading…</div>'; auth.ready().then(() => {
+    if (!['', 'login'].includes(hashPath())) app.innerHTML = skeleton('shell'); auth.ready().then(() => {
         route();
         let uid = auth.user?.id ?? null;
         auth.onChange(u => {

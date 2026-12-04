@@ -2,7 +2,7 @@ import { api } from '../api/client.js';
 import { load } from '../ui.js';
 
 export default {
-    title: 'Admin Dashboard',
+    skeleton:'dashboard',title: 'Admin Dashboard',
     render(el) {
         load(el, () => api.getAdminDashboard(), data => {
             const cards = [

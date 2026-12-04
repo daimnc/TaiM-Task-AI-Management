@@ -45,7 +45,7 @@ function studentRows(items, valueKey, emptyText, showRate = false) {
 }
 
 export default {
-    title: 'Academic Analytics',
+    skeleton:'dashboard',title: 'Academic Analytics',
     render(el) {
         load(el, () => api.getAcademicAnalytics(), data => {
             const o = data.overview;

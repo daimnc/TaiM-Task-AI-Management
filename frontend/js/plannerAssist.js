@@ -10,7 +10,7 @@ export const IMPORTANCE = { high: 'High', medium: 'Medium', low: 'Low' };
 // AI is claimed ONLY for a real (non-demo) answer that says aiGenerated:true with a known source. The AI only wrote the coaching words.
 export const assistSource = r => {
   if (r && r.mock === true) return { kind: 'demo', pill: 'DEMO SAMPLE · NO AI MODEL USED', heading: 'Browser demo sample. Not calculated from your tasks and not AI-generated.', cls: '' };
-  if (r && r.aiGenerated === true && Object.hasOwn(AI_NAMES, r.source)) return { kind: r.source, pill: `✦ AI COACHING NOTE · ${AI_NAMES[r.source].toUpperCase()}`, heading: `Coaching words by ${AI_NAMES[r.source]}. The schedule, order and numbers below were calculated by TAiM.`, cls: 'violet' };
+  if (r && r.aiGenerated === true && Object.hasOwn(AI_NAMES, r.source)) return { kind: r.source, pill: `AI COACHING NOTE · ${AI_NAMES[r.source].toUpperCase()}`, heading: `Coaching words by ${AI_NAMES[r.source]}. The schedule, order and numbers below were calculated by TAiM.`, cls: 'violet' };
   return { kind: 'rule', pill: 'RULE-BASED · NO AI MODEL USED', heading: 'Calculated and written by TAiM. Not AI-generated.', cls: 'st-not_started' };
 };
 

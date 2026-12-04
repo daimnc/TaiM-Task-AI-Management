@@ -10,7 +10,7 @@ const AI_NAMES = { groq: 'Groq', gemini: 'Google Gemini', ai: 'an AI model' };
 export const insightSource = r => {
   if (r && r.mock === true) return { kind: 'demo', pill: 'DEMO SAMPLE · NO AI MODEL USED', heading: 'Browser demo sample. Not calculated from your tasks and not AI-generated.', cls: '' };
   if (r && r.aiGenerated === true && Object.hasOwn(AI_NAMES, r.source)) {
-    return { kind: r.source, pill: `✦ AI-GENERATED · ${AI_NAMES[r.source].toUpperCase()}`, heading: `AI interpretation by ${AI_NAMES[r.source]}. Review it with the calculated facts below.`, cls: 'violet' };
+    return { kind: r.source, pill: `AI-GENERATED · ${AI_NAMES[r.source].toUpperCase()}`, heading: `AI interpretation by ${AI_NAMES[r.source]}. Review it with the calculated facts below.`, cls: 'violet' };
   }
   return { kind: 'rule', pill: 'RULE-BASED · NO AI MODEL USED', heading: 'Written by TAiM from your calculated numbers. Not AI-generated.', cls: 'st-not_started' };
 };

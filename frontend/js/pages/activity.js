@@ -1,5 +1,5 @@
 import { api } from '../api/client.js';
-import { $, esc } from '../ui.js';
+import { $, esc, skeleton } from '../ui.js';
 
 const PAGE_SIZE = 25;
 const LABELS = {
@@ -32,7 +32,7 @@ export default {
         async function fetchPage() {
             if (busy) return;
             busy = true;
-            el.innerHTML = '<div class="state">Loading activity logs…</div>';
+            el.innerHTML = skeleton('tablepage', 'Loading activity logs');
             try {
                 const data = await api.getAdminActivityLogs({ ...filters, startDate: localBoundary(filters.startDate), endDate: localBoundary(filters.endDate, true), pageSize: PAGE_SIZE, cursor: currentCursor() });
                 nextCursor = data.next_cursor;

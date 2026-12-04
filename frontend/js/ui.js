@@ -15,8 +15,44 @@ export const pill=p=>`<span class="pill ${p.toLowerCase()}">${esc(p)}</span>`;
 export const empty=m=>`<div class="state">${esc(m)}</div>`;
 export const bars=(v,l)=>{const m=Math.max(...v,1);return `<div class="bars">${v.map((x,i)=>`<div><i style="height:${Math.max(x/m*100,6)}%"></i><small>${l[i]}</small></div>`).join('')}</div>`};
 export function toast(msg,type=''){const t=document.createElement('div');t.className='toast '+type;t.textContent=msg;document.body.append(t);setTimeout(()=>t.remove(),2800)}
-// Loading / error(+retry) wrapper: render(data) is called on success.
-export async function load(el,fn,render){el.innerHTML='<div class="state">Loading…</div>';try{render(await fn())}catch(e){el.innerHTML=`<div class="state err">${esc(e.message)}<br><br><button class="btn" data-r>Retry</button></div>`;$('[data-r]',el).onclick=()=>load(el,fn,render)}}
+// ---- Icons: one small inline-SVG set (24px grid, stroke follows the text colour). Decorative by default (aria-hidden). ----
+const IC={
+ dashboard:'<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
+ tasks:'<path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8M13 12h8M13 18h8"/>',
+ book:'<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+ spark:'<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 16v4M17 18h4"/>',
+ calendar:'<rect x="3" y="4" width="18" height="18" rx="2.5"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+ bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+ timer:'<path d="M10 2h4"/><path d="m12 14 3-3"/><circle cx="12" cy="14" r="8"/>',
+ chart:'<path d="M3 3v18h18"/><path d="M8 17v-5M13 17V8M18 17v-3"/>',
+ chat:'<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22z"/>',
+ sliders:'<path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/>',
+ users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
+ pulse:'<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
+ logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>',
+ x:'<path d="M18 6 6 18M6 6l12 12"/>',
+ menu:'<path d="M4 6h16M4 12h16M4 18h16"/>'
+};
+export const icon=(n,s=20)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${IC[n]||''}</svg>`;
+// ---- Skeleton loaders: grey shapes that match the page that is about to appear (no layout jump). Shimmer is CSS-only. ----
+const sk=(w='100%',h=14,x='')=>`<i class="sk ${x}" style="width:${w};height:${typeof h==='number'?h+'px':h}"></i>`;
+const skRows=(n,h=14)=>Array.from({length:n},(_,i)=>`<div class="sk-row">${sk('60%',h)}${sk('22%',h)}</div>`).join('');
+const SKELETONS={
+ dashboard:()=>`<div class="sk-hero">${sk('46%',26)}${sk('64%',14)}</div><div class="stats">${[1,2,3,4].map(()=>`<div class="card stat">${sk('50%',12)}${sk('34%',30)}${sk('60%',12)}</div>`).join('')}</div><div class="grid2"><div class="col"><div class="card">${sk('30%',16)}${skRows(4)}</div><div class="card">${sk('30%',16)}${skRows(3)}</div></div><div class="col"><div class="card">${sk('40%',16)}${sk('100%',150,'blk')}</div><div class="card">${sk('30%',16)}${skRows(3)}</div></div></div>`,
+ table:()=>skRows(7,16),
+ tablepage:()=>`<div class="card">${sk('34%',18)}${skRows(7,16)}</div>`,
+ cards:()=>`<div class="grid2 even"><div class="card">${sk('40%',18)}${skRows(4)}</div><div class="card">${sk('40%',18)}${skRows(4)}</div></div>`,
+ list:()=>`<div class="card">${sk('34%',18)}${skRows(5)}</div>`,
+ shell:()=>`<div class="shell"><aside class="sidebar sk-side">${sk('60%',34,'mb')}${Array.from({length:7},()=>sk('100%',38)).join('')}</aside><div class="main"><div class="top">${sk('200px',30)}</div>${SKELETONS.dashboard()}</div></div>`
+};
+export const skeleton=(kind='list',label='Loading')=>`<div class="skeleton" role="status" aria-live="polite"><span class="sr">${esc(label)}…</span><div aria-hidden="true">${(SKELETONS[kind]||SKELETONS.list)()}</div></div>`;
+// Loading / error(+retry) wrapper: render(data) is called on success. `kind` picks the skeleton shape.
+// The skeleton appears only if the request takes longer than 120ms, so fast responses never flash.
+export async function load(el,fn,render,kind){
+ kind=kind||el.dataset?.sk||'list';
+ const t=setTimeout(()=>{el.innerHTML=skeleton(kind);el.setAttribute?.('aria-busy','true')},120);
+ try{const d=await fn();clearTimeout(t);el.removeAttribute?.('aria-busy');render(d)}
+ catch(e){clearTimeout(t);el.removeAttribute?.('aria-busy');el.innerHTML=`<div class="state err" role="alert">${esc(e.message)}<br><br><button class="btn" data-r>Retry</button></div>`;$('[data-r]',el).onclick=()=>load(el,fn,render,kind)}}
 // Request lock: the wrapped function runs only when the previous call has finished (success or error). While it is
 // pending, `area` (optional element) is dimmed and made inert so it cannot be clicked again. `run.busy` tells callers.
 export function guard(fn,area){let busy=false;const run=async(...a)=>{if(busy)return;busy=true;if(area){area.classList?.add('locked');area.inert=true}

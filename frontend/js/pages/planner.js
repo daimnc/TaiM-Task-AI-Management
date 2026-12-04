@@ -15,9 +15,9 @@ const rowHtml=(r,i,n)=>`<div class="srow" data-k="${r.key}"><input type="checkbo
  <div class="sfields"><input data-f="title" maxlength="${MAX_STEP_TITLE*2}" aria-label="Title of step ${i+1}" value="${esc(r.title)}" placeholder="Step title"><span class="smin"><input data-f="min" inputmode="numeric" aria-label="Minutes for step ${i+1}" value="${esc(r.minutes)}"> min</span></div>
  <div class="sacts"><button type="button" class="lnk" data-a="up" aria-label="Move step ${i+1} up"${i===0?' disabled':''}>↑</button><button type="button" class="lnk" data-a="down" aria-label="Move step ${i+1} down"${i===n-1?' disabled':''}>↓</button><button type="button" class="lnk del" data-a="del" aria-label="Remove step ${i+1}">Remove</button></div>
  <p class="err" data-e hidden></p></div>`;
-export default{title:'AI Task Planner',render(el,q){
+export default{skeleton:'list',title:'AI Task Planner',render(el,q){
  load(el,()=>api.getTasks(),all=>{
-  const head=`<div class="page-head"><div><h2>AI Task Planner</h2><p class="sub">Break a task into subtasks you can complete one by one.</p></div><span class="pill violet" id="src">✦ TASK PLANNER</span></div>`;
+  const head=`<div class="page-head"><div><h2>AI Task Planner</h2><p class="sub">Break a task into subtasks you can complete one by one.</p></div><span class="pill violet" id="src">TASK PLANNER</span></div>`;
   if(!all.length){el.innerHTML=head+`<div class="card"><div class="state">You have no tasks yet. The planner adds subtasks to an existing task, so create a task in My Tasks first.<br><br><a class="btn primary" href="#/tasks">Go to My Tasks</a></div></div>`;return}
   let tasks=sortByDue(all),rows=null;
   const first=tasks.find(t=>t.task_id===q.get('task'))||tasks[0];
@@ -29,7 +29,7 @@ export default{title:'AI Task Planner',render(el,q){
    <div class="consent"><label class="cons"><input type="checkbox" name="aiConsent" id="consent" aria-describedby="consentInfo consentErr"><span>I agree that the task title, requirements, deadline and available hours per day may be sent to Groq first and, if needed, Google Gemini to suggest steps.</span></label>
     <small class="hint" id="consentInfo">Groq is tried first. If it fails or returns unusable steps, Google Gemini may also receive the same task details. If neither provider is configured or available, a built-in template is shown. Only the task title, requirements, deadline and available hours per day are sent. Nothing is sent until you tick this box, and you need to tick it again for each new plan.</small>
     <p class="err" id="consentErr" role="alert" hidden></p></div>
-   <button class="btn primary" id="gen">✦ Generate breakdown</button></form>
+   <button class="btn primary ai" id="gen">Generate breakdown</button></form>
    <div class="card"><h3>Current subtasks</h3><div id="cur"></div><h3 style="margin-top:18px">Suggested subtasks</h3><div id="out" class="note">${HINT}</div></div></div>${ASSIST_CARD}`;
   const f=$('#f',el),out=$('#out',el),cur=$('#cur',el),grid=$('#grid',el),E=f.elements,parent=()=>tasks.find(t=>t.task_id===E.task_id.value),consentErr=$('#consentErr',el);
   const drawCur=()=>{const p=parent(),s=Array.isArray(p.subtasks)?p.subtasks:[],c=subtaskCounts(p);
@@ -45,7 +45,7 @@ export default{title:'AI Task Planner',render(el,q){
    $('[data-f="title"]',box).setAttribute('aria-invalid',e&&e.title?'true':'false');$('[data-f="min"]',box).setAttribute('aria-invalid',e&&e.minutes?'true':'false')}};
   const drawRows=(focusKey,sel)=>{const n=rows.length;$('#rows',out).innerHTML=rows.map((r,i)=>rowHtml(r,i,n)).join('');sync();
    if(focusKey){const box=$(`[data-k="${focusKey}"]`,out),b=box&&$(sel,box);(b&&!b.disabled?b:box&&$('[data-f="title"]',box))?.focus()}};
-  const reset=()=>{rows=null;out.className='note';out.textContent=HINT;$('#src',el).textContent='✦ TASK PLANNER';E.aiConsent.checked=false;consentErr.hidden=true;drawCur()};
+  const reset=()=>{rows=null;out.className='note';out.textContent=HINT;$('#src',el).textContent='TASK PLANNER';E.aiConsent.checked=false;consentErr.hidden=true;drawCur()};
   E.task_id.onchange=()=>{E.deadline.value=parent().deadline||iso(today());reset()};
   E.aiConsent.onchange=()=>{if(E.aiConsent.checked)consentErr.hidden=true};
   const rowOf=t=>{const box=t.closest('[data-k]'),i=box?rows.findIndex(r=>r.key===box.dataset.k):-1;return i<0?null:{box,i,row:rows[i]}};

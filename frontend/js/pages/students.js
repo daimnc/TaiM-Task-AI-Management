@@ -1,5 +1,5 @@
 import { api } from '../api/client.js';
-import { $, esc, load, modal, toast } from '../ui.js';
+import { $, esc, load, modal, toast, skeleton } from '../ui.js';
 
 const PAGE_SIZE = 25;
 
@@ -22,7 +22,7 @@ export default {
         async function fetchPage() {
             if (busy) return;
             busy = true;
-            el.innerHTML = '<div class="state">Loading students…</div>';
+            el.innerHTML = skeleton('tablepage', 'Loading students');
             try {
                 const data = await api.getAdminStudents({ search, pageSize: PAGE_SIZE, cursor });
                 total = data.total; nextCursor = data.next_cursor;
