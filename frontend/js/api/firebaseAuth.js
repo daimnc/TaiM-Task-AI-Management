@@ -1,5 +1,5 @@
 // Firebase Authentication helpers. Dynamically imported by client.js only when USE_MOCK is false.
-import { auth, isConfigured, createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from '../firebase.js';
+import { auth, isConfigured, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, updateProfile, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from '../firebase.js';
 
 const BAD_CONFIG = 'Firebase is not configured correctly. Check the config values in js/firebase.js.';
 const MSG = {
@@ -38,6 +38,16 @@ export const register = ({ name, email, password, program }) => wrap(async () =>
     const { user } = await createUserWithEmailAndPassword(auth, (email || '').trim(), password || '');
     try { await updateProfile(user, { displayName: (name || '').trim() }) } catch (e) { console.warn('Could not set display name:', e) }
     return result(user, (program || '').trim());
+});
+// Firebase sends the reset email; no reset token or password is handled by the TAiM backend.
+// Older Firebase projects may return user-not-found; suppress it to avoid account enumeration.
+export const requestPasswordReset = email => wrap(async () => {
+    const address = (email || '').trim();
+    if (!address) throw Object.assign(new Error('Enter your email address.'), { code: 'auth/missing-email' });
+    const actionCodeSettings = { url: `${window.location.origin}/#/login` };
+    try { await sendPasswordResetEmail(auth, address, actionCodeSettings) }
+    catch (e) { if (e?.code !== 'auth/user-not-found') throw e }
+    return { requested: true };
 });
 export const login = (email, password) => wrap(async () => {
     const { user } = await signInWithEmailAndPassword(auth, (email || '').trim(), password || '');

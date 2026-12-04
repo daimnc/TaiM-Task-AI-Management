@@ -1,7 +1,7 @@
 // Firebase initialization (Authentication only). Loaded ONLY when CONFIG.USE_MOCK is false.
 // SDK version is set in the two import URLs below. Keep them identical.
 import { initializeApp, getApps, getApp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js';
-import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js';
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, updateProfile, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js';
 
 // ===== PASTE YOUR FIREBASE WEB APP CONFIG HERE =====
 // Firebase Console > Project settings > General > Your apps > "TAiM Web App" > SDK setup and configuration.
@@ -20,4 +20,4 @@ export const isConfigured = !Object.values(firebaseConfig).some(v => String(v).s
 // Initialize once, even if this module is evaluated again.
 export const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 export const auth = getAuth(app);
-export { createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged };
+export { createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, updateProfile, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged };

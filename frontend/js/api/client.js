@@ -128,6 +128,7 @@ async function mockV2(method, path, body) {
 const req = (m, p, b) => (CONFIG.USE_MOCK ? (MOCK_V2 ? mockV2 : mock) : real)(m, p, b);
 export const api = {
   login: b => CONFIG.USE_MOCK ? req('POST', '/auth/login', b) : loadFirebase().then(m => m.login(b.email, b.password)).then(signedIn),
+  requestPasswordReset: email => CONFIG.USE_MOCK ? Promise.reject(new ApiError('Password recovery is available when Firebase authentication is enabled.')) : loadFirebase().then(m => m.requestPasswordReset(email)),
   register: b => CONFIG.USE_MOCK ? req('POST', '/auth/register', b) : loadFirebase().then(m => m.register(b)).then(signedIn),
   googleLogin: () => CONFIG.USE_MOCK ? Promise.reject(new ApiError('Google sign-in requires Firebase (USE_MOCK=false).')) : loadFirebase().then(m => m.google()).then(signedIn),
   recordSessionActivity: intent => CONFIG.USE_MOCK ? Promise.resolve({ mock: true }) : real('POST', '/activity/session', { intent }),
