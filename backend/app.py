@@ -1,4 +1,5 @@
-from flask import Flask, jsonify
+from flask import Flask, jsonify, send_from_directory
+from pathlib import Path
 from firebase_admin import auth as firebase_auth
 from flask_cors import CORS
 
@@ -53,6 +54,12 @@ def create_app(db=None, token_verifier=None, enable_v2=None, ai_provider=_FROM_C
     app.extensions["taim_assistant_anonymizer"] = assistant_ai.AssistantAnonymizer()
 
     register_error_handlers(app)
+
+    @app.route("/", methods=["GET"])
+    def home():
+        # Serve the frontend entry point when Vercel routes the root URL to Flask.
+        frontend_dir = Path(__file__).resolve().parent.parent / "frontend"
+        return send_from_directory(frontend_dir, "index.html")
 
     @app.route("/api/health", methods=["GET"])
     def health():
