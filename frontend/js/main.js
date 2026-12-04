@@ -1,6 +1,7 @@
 import { auth } from './api/client.js';
 import { CONFIG } from './config.js';
 import { esc, icon, skeleton } from './ui.js';
+import { initTheme, setInApp } from './theme.js';
 import landing from './pages/landing.js'; import login from './pages/login.js'; import dashboard from './pages/dashboard.js'; import tasks from './pages/tasks.js'; import planner from './pages/planner.js';
 import admin from './pages/admin.js'; import students from './pages/students.js'; import analytics from './pages/analytics.js'; import activity from './pages/activity.js'; import calendar from './pages/calendar.js'; import reminders from './pages/reminders.js'; import progress from './pages/progress.js'; import assistant from './pages/assistant.js'; import settings from './pages/settings.js'; import subjects from './pages/subjects.js'; import pomodoro from './pages/pomodoro.js';
 const pages = { '': landing, login, dashboard, tasks, subjects, admin, students, analytics, planner, activity, calendar, reminders, pomodoro, progress, assistant, settings };
@@ -9,6 +10,7 @@ const STUDENT_NAV = [['dashboard', 'Dashboard', 'dashboard'], ['tasks', 'My Task
 const ADMIN_NAV = [['admin', 'Admin Dashboard', 'dashboard'], ['students', 'Student Management', 'users'], ['analytics', 'Academic Analytics', 'chart'], ['activity', 'Activity Logs', 'pulse']];
 const ADMIN_PAGES = new Set(['admin', 'students', 'analytics', 'activity']);
 const app = document.getElementById('app');
+initTheme();
 const setNav = o => { const sb = document.getElementById('sb'); if (!sb) return; sb.classList.toggle('open', o); document.getElementById('scrim')?.classList.toggle('on', o); document.body.classList.toggle('lock', o); document.getElementById('menu')?.setAttribute('aria-expanded', o) };
 addEventListener('keydown', e => { if (e.key === 'Escape') setNav(false) });
 matchMedia('(min-width:861px)').addEventListener('change', e => { if (e.matches) setNav(false) });
@@ -45,6 +47,7 @@ async function route() {
     if (auth.token && !isAdmin && ADMIN_PAGES.has(path)) { redirect('#/dashboard'); return }
 
     document.title = `${page.title} · TAiM`; window.scrollTo(0, 0);
+    setInApp(!page.public);
     if (page.public) { app.innerHTML = ''; const r = page.render(app, q); if (typeof r === 'function') cleanup = r; return }
 
     const nav = isAdmin ? ADMIN_NAV : STUDENT_NAV;
@@ -64,7 +67,7 @@ addEventListener('hashchange', route);
 const hashPath = () => location.hash.replace(/^#\/?/, '').split('?')[0];
 if (CONFIG.USE_MOCK) route();
 else {
-    if (!['', 'login'].includes(hashPath())) app.innerHTML = skeleton('shell'); auth.ready().then(() => {
+    if (!['', 'login'].includes(hashPath())) { setInApp(true); app.innerHTML = skeleton('shell'); } auth.ready().then(() => {
         route();
         let uid = auth.user?.id ?? null;
         auth.onChange(u => {

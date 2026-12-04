@@ -6,7 +6,7 @@ const START=[-.3,.3,.1];
 // [scroll q = scrollY/innerHeight, tip, half, soft]; q=0 is the TAiM resting bowl
 const KEYS=[[0,.45,.36,.22],[.08,.65,.38,.22],[.18,.80,.38,.22],[.40,.95,.38,.19],[.66,1.05,.46,.16],[.87,1.05,.66,.13],[1.15,1.10,.90,.10],[1.43,1.30,1.60,.10],[1.80,2.40,3.00,.10]];
 const target=q=>{for(let i=1;i<KEYS.length;i++)if(q<=KEYS[i][0]){const a=KEYS[i-1],b=KEYS[i],t=(q-a[0])/(b[0]-a[0]);return[1,2,3].map(k=>a[k]+(b[k]-a[k])*t)}return KEYS.at(-1).slice(1)};
-export function startGlow(canvas,{core=[255,222,206],rim=[232,224,255],out=[250,247,242],watch=canvas}={}){
+export function startGlow(canvas,{core=[208,188,255],rim=[255,190,214],out=[250,247,242],watch=canvas}={}){
  const x=canvas.getContext('2d'),im=x.createImageData(W,H),reduce=matchMedia('(prefers-reduced-motion: reduce)');
  let raf=0,visible=true,last=0,intro=true,cur=START.slice();const T0=performance.now();
  function paint(now,[tip,half,soft]){

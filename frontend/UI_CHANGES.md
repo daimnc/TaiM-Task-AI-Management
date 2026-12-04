@@ -19,3 +19,19 @@ Tip: set USE_MOCK=false (already default) for production. Self-hosting the font 
 - apple-touch-icon.png (180), icon-192.png, icon-512.png, app-icon.svg (full-bleed source). site.webmanifest in root.
 - The wordmark is drawn as shapes (no font needed). The dot of the "i" is the AI sparkle.
 Colours: violet #6552D9 to rose #B8528A, sparkle #FFE3A3, wordmark ink #2B2640.
+
+## Dark mode (signed-in app only)
+- js/theme.js: preference 'system' (default, follows the device live) / 'light' / 'dark', saved per device in localStorage ('taim_theme').
+- Settings > Appearance: System / Light / Dark picker (radio group, keyboard accessible, applies instantly).
+- The landing page and login stay light. Theme is applied to <html data-theme> only on signed-in routes.
+- css/styles.css: all colours are tokens; the dark palette is one block (html[data-theme="dark"]). All text pairs checked for AA contrast.
+- index.html: tiny pre-paint script avoids a white flash for dark-mode users. theme-color meta follows the theme.
+- Tests: tests/theme.test.mjs.
+
+## Google sign-in button
+- js/pages/login.js: official four-colour Google "G" on "Continue with Google" (shared by Log in and Sign up). Shown when USE_MOCK is false.
+
+## Merge note
+This build = the UI refresh + dark mode + Google logo, merged onto your frontend_1.zip.
+Your own work is preserved unchanged: Forgot password (login.js, firebase.js, firebaseAuth.js, client.js, tests/forgot-password.test.mjs)
+and the email deadline-reminder wording in reminders.js.
