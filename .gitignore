@@ -33,3 +33,9 @@ Thumbs.db
 
 # Local migration reports (contain student uids)
 /backend/migration_reports/
+
+# Vercel build output (generated from frontend/)
+/public/
+
+.vercel
+.env*

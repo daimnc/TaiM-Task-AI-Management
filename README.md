@@ -157,3 +157,34 @@ The V2 data layout is implemented in the backend. The migration utility remains 
 `index.html` · `css/{styles,landing}.css` · `js/{main,config,ui,firebase}.js` · `js/api/{client,mockData,firebaseAuth}.js` · `js/components/{taskModal,publicNav,glow,reveal}.js` · `js/pages/*.js` (landing, login, dashboard, tasks, planner, calendar, reminders, progress, assistant, settings).
 
 `js/pages/landing.js` composes `components/publicNav.js` (floating navbar) and `components/glow.js` (canvas hero glow, reduced-motion aware). Styles: `css/landing.css`. Pages may return a cleanup function from `render()`; `main.js` calls it on navigation.
+
+
+## Deploy to Vercel (single project)
+
+The repository root contains the Vercel Flask entry point (`app.py`), root dependency file (`requirements.txt`), and `vercel.json`. The build command copies `frontend/` into `public/`, which Vercel serves as static assets. The Flask app handles `/api/*` requests.
+
+1. Push this project to a private or public GitHub repository (never commit credentials).
+2. Import the repository into Vercel as one project. Keep the project root directory set to the repository root.
+3. Add the environment variables listed below in Vercel Project Settings → Environment Variables, for Production and Preview as appropriate.
+4. Deploy, then test `/api/health`, Firebase sign-in, task CRUD, and each AI feature.
+
+Required/optional Vercel environment variables:
+
+| Variable | Requirement |
+|---|---|
+| `FIREBASE_PROJECT_ID` | Required for Firestore |
+| `FIREBASE_SERVICE_ACCOUNT_JSON` | Required in production; paste the complete service-account JSON as one environment-variable value. Never commit the JSON file. |
+| `TAIM_ENABLE_V2` | Keep `false` until the existing V2 migration has been verified. |
+| `SECRET_KEY` | Set a long, random value even though current API routes do not use Flask sessions. |
+| `GROQ_API_KEY`, `GROQ_MODEL` | Optional; configure to enable Groq |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | Optional; configure to enable Gemini fallback |
+| `AI_TOTAL_TIMEOUT_SECONDS` | Optional; defaults to 12 |
+| `TAIM_UTC_OFFSET_HOURS` | Optional; defaults to 8 for Philippines time |
+
+The frontend uses `/api` on deployed domains and keeps `http://localhost:5000/api` when served locally at `localhost:5500`. Add the deployed Vercel domain to Firebase Authentication → Settings → Authorized domains.
+
+### Deployment limitations to verify
+
+- The in-memory AI rate limiters and assistant anonymizer cache are per running Python instance. They are not shared across separate Vercel instances and are not durable across cold starts. Treat them as best-effort controls, not globally enforced quotas.
+- Vercel function filesystems are not durable storage. TAiM currently stores student data in Firestore, which is appropriate; do not add local-file persistence for user data.
+- Keep `TAIM_ENABLE_V2=false` until the migration is confirmed complete. Deployment does not perform or authorize a data migration.

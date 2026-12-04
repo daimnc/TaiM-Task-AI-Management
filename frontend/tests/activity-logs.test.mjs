@@ -11,7 +11,7 @@ const login = source('../js/pages/login.js');
 test('Activity Logs is registered and restricted to administrator routes', () => {
   assert.match(main, /import activity from '\.\/pages\/activity\.js'/);
   assert.match(main, /\['activity', 'Activity Logs'/);
-  assert.match(main, /new Set\(\['admin', 'students', 'analytics', 'activity'\]\)/);
+  assert.match(main, /new Set\(\['admin', 'students', 'analytics', 'activity', 'admin-settings'\]\)/);
 });
 
 test('Activity Logs page provides event, account and date filters with pagination', () => {

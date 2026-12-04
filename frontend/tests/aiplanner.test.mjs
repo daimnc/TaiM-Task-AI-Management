@@ -39,19 +39,19 @@ test('consent: the browser demo never claims AI, with or without consent, and ke
   }
 });
 
-test('consent: the page sends nothing before the box is ticked, sends aiConsent: true only after it, and clears the box after every request', () => {
+test('consent: the page requires consent and preserves it after AI output, clearing it only for rule-based fallback', () => {
   const p = src('js/pages/planner.js'), gate = p.indexOf('if(!E.aiConsent.checked)'), call1 = p.indexOf('api.planTask(');
   assert.ok(gate > 0 && call1 > gate, 'the consent check comes before the request');
   assert.match(p.slice(gate, call1), /return\}/); assert.match(p.slice(gate, call1), /later\(\(\)=>E\.aiConsent\.focus\(\)\)/); // focus is set after the lock is released // the unchecked branch returns before any request
   assert.equal((p.match(/api\.planTask\(/g) || []).length, 1, 'one place sends plan requests');
   assert.equal((p.match(/aiConsent:true/g) || []).length, 1); assert.doesNotMatch(p, /aiConsent:(?!true)/); // never false, never a variable
-  assert.match(p, /finally\{E\.aiConsent\.checked=false\}/); assert.match(p, /E\.aiConsent\.checked=false;consentErr\.hidden=true;drawCur\(\)/); // cleared after each request and on parent change
+  assert.match(p, /source\.kind!=='groq'&&source\.kind!=='gemini'/); assert.doesNotMatch(p, /finally\{E\.aiConsent\.checked=false\}/); assert.doesNotMatch(p, /finally\{E\.aiConsent\.checked=false\}/); assert.match(p, /const reset=\(\)=>\{[^}]*consentErr\.hidden=true/); // no reset on parent selection
   assert.match(p, /name="aiConsent"/); assert.doesNotMatch(p, /name="aiConsent"[^>]*(checked|required)/); // unchecked by default
 });
 
 test('consent text names every field that may be sent, both providers, and the template fallback', () => {
   const p = src('js/pages/planner.js'), box = p.slice(p.indexOf('class="consent"'), p.indexOf('id="gen"'));
-  for (const w of [/task title/, /requirements/, /deadline/, /available hours per day/, /Google Gemini|Groq/, /built-in template/, /not set up|unavailable|configured|available/, /tick it again/]) assert.match(box, w);
+  for (const w of [/task title/, /requirements/, /deadline/, /available hours per day/, /Google Gemini|Groq/, /built-in template/, /not set up|unavailable|configured|available/, /Your choice stays active/]) assert.match(box, w);
   assert.doesNotMatch(box, /email|password|\buid\b|name and/i); // it must not promise or imply anything else is sent
 });
 

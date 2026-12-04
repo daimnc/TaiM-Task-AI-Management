@@ -258,3 +258,22 @@ html[data-theme="dark"] .toast{border:1px solid var(--line)}
 .facts{margin:0;display:grid;gap:2px}.facts>div{display:flex;justify-content:space-between;gap:16px;padding:4px 0;border-bottom:1px dashed var(--line);font-size:13px}.facts>div:last-child{border-bottom:0}
 .facts dt{color:var(--mut);min-width:0}.facts dd{margin:0;text-align:right;font-weight:600;min-width:0}
 @media(max-width:700px){.facts>div{flex-direction:column;gap:0}.facts dd{text-align:left}}
+
+
+/* Shared signed-in account menu (student and administrator). */
+.top>.account{flex:0 0 auto;margin-left:auto}.account{position:relative;display:flex;align-items:center;flex:none}
+.account-toggle{display:flex;align-items:center;gap:9px;padding:5px 9px 5px 5px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);cursor:pointer;font:inherit;font-weight:600;max-width:min(260px,38vw)}
+.account-toggle:hover,.account-toggle[aria-expanded="true"]{border-color:var(--pur)}
+.account-toggle .avatar{display:grid;flex:none}
+.account-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.account-chevron{flex:none;width:16px;height:16px;display:block;color:var(--mut);transition:transform .2s ease,color .2s ease}
+.account-toggle:hover .account-chevron,.account-toggle[aria-expanded="true"] .account-chevron{color:var(--pur)}
+.account-toggle[aria-expanded="true"] .account-chevron{transform:rotate(180deg)}
+@media(prefers-reduced-motion:reduce){.account-chevron{transition:none}}
+.account-menu{position:absolute;z-index:50;right:0;top:calc(100% + 9px);width:210px;padding:7px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--sh)}
+.account-menu[hidden]{display:none}
+.account-menu-heading{padding:9px 10px 11px;font-size:12px;font-weight:700;color:var(--mut);overflow-wrap:anywhere}
+.account-menu a,.account-menu button{display:flex;align-items:center;gap:10px;width:100%;padding:10px;border:0;border-radius:9px;background:transparent;color:var(--ink);font:inherit;font-size:13px;text-align:left;text-decoration:none;cursor:pointer}
+.account-menu a:hover,.account-menu button:hover{background:var(--bg)}
+.account-menu button{color:var(--danger)}
+@media(max-width:700px){.account-toggle{gap:6px;padding:4px 7px 4px 4px}.account-name{max-width:104px;font-size:12px}.account-toggle .avatar{width:32px;height:32px}}

@@ -4,7 +4,7 @@ import {ASSIST_CARD,wireAssist} from '../components/plannerAssist.js';
 import {MAX_SUBTASKS,MAX_STEP_TITLE,MAX_EDITOR_ROWS,subtaskCounts,subtaskCapacity,planStepsToSubtasks,addingReopens,rowsFromPlan,moveRow,removeRow,addRow,selectedIndexes,validateRows,rowsAsSteps,planSource} from '../taskStats.js';
 // The planner only generates subtasks and appends them to an EXISTING parent task. It never creates tasks.
 // Step dates from the plan are not shown or saved: subtasks have no date field.
-// Every plan request needs the consent box ticked first (the box is cleared again after each request). Suggestions are editable rows:
+// Plan requests require consent. Consent stays active after AI-generated suggestions and turns off after a rule-based/demo fallback. Suggestions are editable rows:
 // edit, add, remove, reorder and tick which ones to save. Only ticked, valid rows are sent, in the order shown.
 const HINT='Choose a parent task, generate a breakdown, then review the steps before adding them as subtasks.';
 const label=t=>`${t.title} · due ${fmtDate(t.deadline)}${isCompleted(t)?' · completed':''}`;
@@ -27,7 +27,7 @@ export default{skeleton:'list',title:'AI Task Planner',render(el,q){
    <div class="row"><label>Deadline<input type="date" name="deadline" required value="${esc(first.deadline||iso(today()))}"></label><label>Time per day<select name="hoursPerDay">${[0.5,1,2,3].map(h=>`<option value="${h}"${h===1?' selected':''}>${h<1?'30 min':h+' hour'}/day</option>`).join('')}</select></label></div>
    <small class="hint">Deadline and daily time help estimate the minutes per step. Step dates are not saved.</small>
    <div class="consent"><label class="cons"><input type="checkbox" name="aiConsent" id="consent" aria-describedby="consentInfo consentErr"><span>I agree that the task title, requirements, deadline and available hours per day may be sent to Groq first and, if needed, Google Gemini to suggest steps.</span></label>
-    <small class="hint" id="consentInfo">Groq is tried first. If it fails or returns unusable steps, Google Gemini may also receive the same task details. If neither provider is configured or available, a built-in template is shown. Only the task title, requirements, deadline and available hours per day are sent. Nothing is sent until you tick this box, and you need to tick it again for each new plan.</small>
+    <small class="hint" id="consentInfo">Groq is tried first. If it fails or returns unusable steps, Google Gemini may also receive the same task details. If neither provider is configured or available, a built-in template is shown. Only the task title, requirements, deadline and available hours per day are sent. Your choice stays active for later plans until you turn it off or TAiM uses a built-in template instead.</small>
     <p class="err" id="consentErr" role="alert" hidden></p></div>
    <button class="btn primary ai" id="gen">Generate breakdown</button></form>
    <div class="card"><h3>Current subtasks</h3><div id="cur"></div><h3 style="margin-top:18px">Suggested subtasks</h3><div id="out" class="note">${HINT}</div></div></div>${ASSIST_CARD}`;
@@ -45,7 +45,7 @@ export default{skeleton:'list',title:'AI Task Planner',render(el,q){
    $('[data-f="title"]',box).setAttribute('aria-invalid',e&&e.title?'true':'false');$('[data-f="min"]',box).setAttribute('aria-invalid',e&&e.minutes?'true':'false')}};
   const drawRows=(focusKey,sel)=>{const n=rows.length;$('#rows',out).innerHTML=rows.map((r,i)=>rowHtml(r,i,n)).join('');sync();
    if(focusKey){const box=$(`[data-k="${focusKey}"]`,out),b=box&&$(sel,box);(b&&!b.disabled?b:box&&$('[data-f="title"]',box))?.focus()}};
-  const reset=()=>{rows=null;out.className='note';out.textContent=HINT;$('#src',el).textContent='TASK PLANNER';E.aiConsent.checked=false;consentErr.hidden=true;drawCur()};
+  const reset=()=>{rows=null;out.className='note';out.textContent=HINT;$('#src',el).textContent='TASK PLANNER';consentErr.hidden=true;drawCur()};
   E.task_id.onchange=()=>{E.deadline.value=parent().deadline||iso(today());reset()};
   E.aiConsent.onchange=()=>{if(E.aiConsent.checked)consentErr.hidden=true};
   const rowOf=t=>{const box=t.closest('[data-k]'),i=box?rows.findIndex(r=>r.key===box.dataset.k):-1;return i<0?null:{box,i,row:rows[i]}};
@@ -69,10 +69,11 @@ export default{skeleton:'list',title:'AI Task Planner',render(el,q){
    if(!E.aiConsent.checked){consentErr.textContent='Tick the box to agree before generating a plan.';consentErr.hidden=false;later(()=>E.aiConsent.focus());return}
    consentErr.hidden=true;out.className='state';out.textContent='Generating…';
    try{const r=await api.planTask({title:p.title,requirements:E.requirements.value,deadline:E.deadline.value,hoursPerDay:+E.hoursPerDay.value,aiConsent:true});
-    if(!Array.isArray(r.subtasks)||!r.subtasks.length){rows=null;$('#src',el).textContent=planSource(r).pill;out.className='state';out.textContent='No steps were generated. Try again.';return}
+    if(!r||typeof r!=='object'||!Array.isArray(r.subtasks))throw new Error('The server sent an unexpected answer. Please try again.');
+    const source=planSource(r);if(E.aiConsent.checked&&source.kind!=='groq'&&source.kind!=='gemini')E.aiConsent.checked=false;
+    if(!r.subtasks.length){rows=null;$('#src',el).textContent=source.pill;out.className='state';out.textContent='No steps were generated. Try again.';return}
     showPlan(r,p)}
-   catch(x){rows=null;out.className='state err';out.textContent=x.message}
-   finally{E.aiConsent.checked=false}},grid); // the box is cleared after every request: each plan needs its own consent
+   catch(x){rows=null;out.className='state err';out.textContent=x.message}},grid); // request errors preserve consent so the user can retry
   const add=guard(async()=>{const p=parent();
    const v=validateRows(rows);
    if(!v.count)return toast('Select at least one step','bad');

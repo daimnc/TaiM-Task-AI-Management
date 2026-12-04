@@ -3,7 +3,7 @@ import {CONFIG} from '../config.js';
 import {$,esc,guard} from '../ui.js';
 
 const starters = ['What should I work on first?','What deadlines should I prepare for?','Help me break a large assignment into steps.'];
-const sourceName = source => ({Groq:'Groq AI',Gemini:'Google Gemini','rule-based':'Rule-based','mock-client':'Browser demo',ai:'AI provider'}[source] || 'TAiM Assistant');
+const sourceName = source => ({groq:'Groq AI',gemini:'Google Gemini',Groq:'Groq AI',Gemini:'Google Gemini','rule-based':'Rule-based','mock-client':'Browser demo',ai:'AI provider'}[source] || 'TAiM Assistant');
 
 export default {title:'AI Assistant',render(el) {
   let log = [{role:'assistant',text:'Hello! I can help you prioritize academic tasks, think through deadlines, and organize your workload.'}];
@@ -18,7 +18,7 @@ export default {title:'AI Assistant',render(el) {
         <button class="btn primary" type="submit">Send</button>
       </form>
       <div class="assistant-meta"><span id="char-count" class="mut small">0 / 1000</span><span id="source" class="pill">Not sent</span></div>
-      <label class="assistant-consent"><input type="checkbox" id="ai-consent" ${CONFIG.USE_MOCK ? 'disabled' : ''}> <span><strong>${CONFIG.USE_MOCK ? 'AI provider consent is unavailable in browser demo mode' : 'Allow AI processing for this message'}</strong><small>${CONFIG.USE_MOCK ? 'This demo uses keyword-based sample responses in your browser. Messages are not sent to the TAiM backend, Groq, or Google Gemini.' : 'Your current message, the six most recent conversation messages, and anonymized task context may be sent to Groq or Google Gemini. Task titles and subject names are replaced with labels before sending. Personal information you type into chat is not automatically anonymized. If unchecked, TAiM uses its rule-based response instead.'}</small></span></label>
+      <label class="assistant-consent"><input type="checkbox" id="ai-consent" ${CONFIG.USE_MOCK ? 'disabled' : ''}> <span><strong>${CONFIG.USE_MOCK ? 'AI provider consent is unavailable in browser demo mode' : 'Allow AI processing for this conversation'}</strong><small>${CONFIG.USE_MOCK ? 'This demo uses keyword-based sample responses in your browser. Messages are not sent to the TAiM backend, Groq, or Google Gemini.' : 'Your current message, the six most recent conversation messages, and anonymized task context may be sent to Groq or Google Gemini. Task titles and subject names are replaced with labels before sending. Personal information you type into chat is not automatically anonymized. Your choice stays active for later messages until you turn it off or TAiM returns a rule-based response.'}</small></span></label>
       <p class="assistant-notice mut small" id="notice">${CONFIG.USE_MOCK ? 'Browser demo mode: no backend or external AI provider is contacted. Nothing is saved as a conversation.' : 'Your message is processed by your TAiM backend. Nothing is saved as a conversation.'}</p>
     </section>`;
   const chat = $('#chat',el), form = $('#assistant-form',el), input = $('input[name="message"]',form);
@@ -33,11 +33,12 @@ export default {title:'AI Assistant',render(el) {
     log.push({role:'assistant',text:'Thinking…'});
     draw(); sendButton.disabled = true;
     const useAI = consent.checked;
-    consent.checked = false;
     try {
       const result = await api.askAssistant({message,history,aiConsent:useAI});
       if (!result || typeof result.reply !== 'string' || !result.reply.trim()) throw new Error('The assistant returned an invalid response.');
       log[log.length-1] = {role:'assistant',text:result.reply};
+      const aiUsed = result.aiGenerated === true && ['groq','gemini','ai'].includes(String(result.source || '').toLowerCase()) && result.mock !== true;
+      if (useAI && !aiUsed) consent.checked = false;
       $('#source',el).textContent = sourceName(result.source);
       $('#notice',el).textContent = result.notice || '';
     } catch (error) {
@@ -63,7 +64,7 @@ export default {title:'AI Assistant',render(el) {
     $('#source',el).textContent = 'Not sent'; $('#notice',el).textContent = CONFIG.USE_MOCK
       ? 'Browser demo mode: no backend or external AI provider is contacted. Nothing is saved as a conversation.'
       : 'Your message is processed by your TAiM backend. Nothing is saved as a conversation.';
-    consent.checked = false; draw();
+    draw();
   };
   el.querySelectorAll('[data-prompt]').forEach(button => button.onclick = () => {
     if (send.busy) return;

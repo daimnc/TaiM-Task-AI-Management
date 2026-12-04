@@ -149,12 +149,12 @@ test('renderer: suggestion area labels are separate from suggestion text', () =>
   assert.match(html, /<small class="tag">Completion<\/small><span class="tip-text">Keep tracking tasks\.<\/span>/);
 });
 
-test('page: the Generate button sends only {aiConsent: <box state>} and the box is cleared after every request', () => {
+test('page: the Generate button sends only {aiConsent: <box state>} and consent remains active after AI output and clears only for rule-based fallback', () => {
   const p = src('js/pages/progress.js');
   assert.equal((p.match(/api\.getInsights\(/g) || []).length, 1, 'one place sends insight requests');
   assert.match(p, /api\.getInsights\(\{aiConsent:box\.checked===true\}\)/);
   assert.doesNotMatch(p, /aiConsent:true/); assert.doesNotMatch(p, /aiConsent:(?!box)/);
-  assert.match(p, /finally\{box\.checked=false\}/);
+  assert.match(p, /s\.kind!=='groq'&&s\.kind!=='gemini'&&s\.kind!=='ai'\)box\.checked=false/); assert.doesNotMatch(p, /finally\{box\.checked=false\}/);
   assert.match(p, /id="ins-consent"/); assert.doesNotMatch(p, /id="ins-consent"[^>]*(checked|required)/); // optional and unticked by default
   assert.match(p, /guard\(async\(\)=>\{[\s\S]*\},card\)/); // one request at a time, card locked meanwhile
   assert.ok(p.indexOf('validInsights(r)') < p.indexOf('insightsHtml(r)'), 'shape is checked before anything is drawn');
@@ -165,7 +165,7 @@ test('page: the Generate button sends only {aiConsent: <box state>} and the box 
 
 test('page: consent text names what is sent, what is not, both providers, and the fallback', () => {
   const p = src('js/pages/progress.js'), box = p.slice(p.indexOf('class="consent"'), p.indexOf('id="ins-gen"'));
-  for (const w of [/aggregate task counts, workload and deadline statistics/, /Groq/, /Google Gemini/, /Task titles, subject names, your name, email, account identifiers, and calendar dates are never sent/, /rule-based insights are shown and nothing is sent/, /Optional/, /Tick the box again/]) assert.match(box, w);
+  for (const w of [/aggregate task counts, workload and deadline statistics/, /Groq/, /Google Gemini/, /Task titles, subject names, your name, email, account identifiers, and calendar dates are never sent/, /Your choice stays active/, /Optional/, /future requests/]) assert.match(box, w);
   assert.doesNotMatch(box, /task titles? (and|may be sent)/i);
 });
 
@@ -191,5 +191,5 @@ test('client: existing plan and chat calls are untouched', () => {
 test('css: the new styles are additive and scoped to the insights card', () => {
   const css = src('css/styles.css'), block = css.slice(css.indexOf('/* Phase 4.2: AI Insights card'));
   assert.ok(block.length > 200);
-  for (const sel of block.split('}').map(r => r.split('{')[0].trim()).filter(Boolean)) assert.match(sel, /#ins|\.ins-|\.tip-list|\.lim-list|\.tag|\.facts|@media/, sel);
+  for (const sel of block.split('}').map(r => r.split('{')[0].trim()).filter(Boolean)) assert.match(sel, /#ins|\.ins-|\.tip-list|\.lim-list|\.tag|\.facts|@media|\.account/, sel);
 });

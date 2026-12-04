@@ -1,0 +1,25 @@
+
+# Environment files and secrets
+.env
+.env.*
+**/.env
+**/.env.*
+backend/keys/
+**/serviceAccount*.json
+**/*service-account*.json
+
+# Local development environments
+.venv/
+venv/
+node_modules/
+__pycache__/
+**/__pycache__/
+*.pyc
+
+# Automated tests and local diagnostics
+backend/tests/
+frontend/tests/
+diagnose_groq_insights_live.py
+
+# Generated Vercel build output
+public/tests/

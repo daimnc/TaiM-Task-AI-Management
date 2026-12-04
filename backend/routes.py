@@ -4,6 +4,8 @@ The student is always g.uid (from the verified token). No route reads a student 
 Routes that use the students/subjects/tasks data are also behind the TAIM_ENABLE_V2 gate (default: off).
 """
 from functools import wraps
+import hmac
+import re
 
 from flask import Blueprint, current_app, g, jsonify, request
 
@@ -12,6 +14,7 @@ import academic_analytics
 import activity_logs
 import assistant_ai
 import dates
+import deadline_reminders
 import fallback_ai
 import insights
 import insights_ai
@@ -225,6 +228,46 @@ def put_settings():
               "session_minutes": changes.get("sessionMinutes")}
     stored = {key: value for key, value in stored.items() if value is not None}
     return jsonify(_settings_view(store.update_student(_db(), g.uid, g.user_claims, changes=stored)))
+
+
+# ---- Internal deadline-email delivery (called only by the configured Apps Script) ----
+@api.post("/internal/reminders/deadline-email")
+def deadline_email_delivery():
+    configured_secret = current_app.config.get("REMINDER_EMAIL_SECRET", "")
+    supplied_secret = request.headers.get("X-TAIM-REMINDER-SECRET", "")
+    if (not isinstance(configured_secret, str) or len(configured_secret) < 32 or not supplied_secret
+            or not hmac.compare_digest(configured_secret.encode("utf-8"), supplied_secret.encode("utf-8"))):
+        raise ApiError(401, "Unauthorized.")
+    if not current_app.config.get("ENABLE_V2"):
+        raise ApiError(503, "The new data layout is not enabled yet.")
+    if _db() is None:
+        raise ApiError(503, "The server is not connected to Firebase.")
+    test_mode = current_app.config.get("REMINDER_TEST_MODE", False)
+    test_student_uid = current_app.config.get("REMINDER_TEST_STUDENT_UID", "")
+    test_recipient = current_app.config.get("REMINDER_TEST_RECIPIENT", "")
+    if test_mode and (not isinstance(test_student_uid, str) or not test_student_uid.strip()
+                      or not isinstance(test_recipient, str)
+                      or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", test_recipient.strip())):
+        raise ApiError(503, "Reminder test mode is enabled but its test student UID or recipient is invalid.")
+    body = read_json_object()
+    action = body.get("action")
+    if action == "fetch":
+        if set(body) - {"action", "limit"}:
+            raise ApiError(422, "Only action and limit are accepted.")
+        limit = body.get("limit", deadline_reminders.MAX_BATCH)
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= deadline_reminders.MAX_BATCH:
+            raise ApiError(422, "limit: must be a whole number from 1 to 50.")
+        return jsonify({"reminders": deadline_reminders.prepare_deadline_batch(
+            _db(), dates.today(), limit, current_app.extensions.get("taim_auth_user_lister"),
+            test_student_uid=test_student_uid if test_mode else None,
+            test_recipient=test_recipient if test_mode else None)})
+    if action in ("sent", "failed"):
+        if set(body) != {"action", "delivery_id", "scheduled_date"}:
+            raise ApiError(422, "Only action, delivery_id and scheduled_date are accepted.")
+        if not deadline_reminders.update_delivery(_db(), body.get("delivery_id"), action, body.get("scheduled_date")):
+            raise ApiError(409, "Delivery record was not found or is no longer claimable.")
+        return jsonify({"status": action})
+    raise ApiError(422, "action: must be fetch, sent, or failed.")
 
 
 # ---- Reminder preferences (stored on the student document) ----

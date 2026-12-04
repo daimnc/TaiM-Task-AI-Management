@@ -105,12 +105,13 @@ test('card: unticked sends aiConsent:false with numeric hours and days; result i
   assert.match(reg['#pa-pill'].textContent, /RULE-BASED/); assert.equal(reg['#pa-out'].className, 'ins-result'); assert.match(reg['#pa-out'].innerHTML, /Suggested schedule/);
 });
 
-test('card: ticked sends true, labels AI, and clears the box afterwards', async () => {
+test('card: ticked sends true, labels AI, and keeps the box checked', async () => {
   const { reg, calls, respond } = setup();
   respond.next = async () => real({ aiGenerated: true, source: 'gemini' });
   reg['#pa-consent'].checked = true; reg['#pa-gen'].onclick(); await tick();
-  assert.equal(calls[0].aiConsent, true); assert.equal(reg['#pa-consent'].checked, false); assert.match(reg['#pa-pill'].textContent, /GOOGLE GEMINI/);
-  reg['#pa-gen'].onclick(); await tick(); assert.equal(calls[1].aiConsent, false);
+  assert.equal(calls[0].aiConsent, true); assert.equal(reg['#pa-consent'].checked, true); assert.match(reg['#pa-pill'].textContent, /GOOGLE GEMINI/);
+  respond.next = async () => real({ aiGenerated: false, source: 'rule-based' });
+  reg['#pa-gen'].onclick(); await tick(); assert.equal(calls[1].aiConsent, true); assert.equal(reg['#pa-consent'].checked, false); // rule-based fallback turns persistent consent off
 });
 
 test('card: a second click while pending sends nothing; the card is locked then released', async () => {
@@ -123,11 +124,11 @@ test('card: a second click while pending sends nothing; the card is locked then 
   reg['#pa-gen'].onclick(); await tick(); assert.equal(calls.length, 2);
 });
 
-test('card: errors show as plain text, the box is cleared, and malformed answers are never half-drawn', async () => {
+test('card: errors show as plain text and preserve consent; malformed answers are never half-drawn', async () => {
   const { reg, respond } = setup();
   respond.next = async () => { throw new Error(`Server says ${XSS}`) };
   reg['#pa-consent'].checked = true; reg['#pa-gen'].onclick(); await tick();
-  assert.equal(reg['#pa-out'].className, 'state err'); assert.equal(reg['#pa-out'].textContent, `Server says ${XSS}`); assert.equal(reg['#pa-out'].innerHTML, ''); assert.equal(reg['#pa-consent'].checked, false);
+  assert.equal(reg['#pa-out'].className, 'state err'); assert.equal(reg['#pa-out'].textContent, `Server says ${XSS}`); assert.equal(reg['#pa-out'].innerHTML, ''); assert.equal(reg['#pa-consent'].checked, true);
   respond.next = async () => { throw {} }; reg['#pa-gen'].onclick(); await tick(); assert.equal(reg['#pa-out'].textContent, 'The plan could not be generated.');
   for (const bad of [null, {}, { ...mockPlannerAssist(), capacity: null }]) { respond.next = async () => bad; reg['#pa-out'].innerHTML = ''; reg['#pa-gen'].onclick(); await tick();
     assert.match(reg['#pa-out'].textContent, /unexpected answer/); assert.equal(reg['#pa-out'].innerHTML, ''); }

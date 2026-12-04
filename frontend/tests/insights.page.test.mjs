@@ -44,16 +44,17 @@ test('unticked: request carries aiConsent:false and the result is shown as rule-
   assert.equal(reg['#ins-out'].className, 'ins-result');
 });
 
-test('ticked: request carries aiConsent:true, an AI result is labelled, and the box is cleared afterwards', async () => {
+test('ticked: request carries aiConsent:true, an AI result is labelled, and the box stays checked', async () => {
   const { reg, calls, respond } = setup(); await tick();
   respond.next = async () => ({ ...mockInsights(), mock: false, aiGenerated: true, source: 'gemini', notice: 'AI-generated interpretation by Google Gemini.' });
   reg['#ins-consent'].checked = true;
   reg['#ins-gen'].onclick(); await tick();
   assert.deepEqual(calls, [{ aiConsent: true }]);
-  assert.equal(reg['#ins-consent'].checked, false);
+  assert.equal(reg['#ins-consent'].checked, true);
   assert.match(reg['#ins-pill'].textContent, /AI-GENERATED · GOOGLE GEMINI/); assert.match(reg['#ins-out'].innerHTML, /AI interpretation/);
-  reg['#ins-gen'].onclick(); await tick();                       // second request needs its own tick
-  assert.deepEqual(calls[1], { aiConsent: false });
+  respond.next = async () => ({ ...mockInsights(), mock: false, aiGenerated: false, source: 'rule-based' });
+  reg['#ins-gen'].onclick(); await tick();
+  assert.deepEqual(calls[1], { aiConsent: true }); assert.equal(reg['#ins-consent'].checked, false); // rule-based fallback turns consent off
 });
 
 test('while a request is pending a second click sends nothing, and the card is locked then released', async () => {
@@ -68,12 +69,12 @@ test('while a request is pending a second click sends nothing, and the card is l
   reg['#ins-gen'].onclick(); await tick(); assert.equal(calls.length, 2);
 });
 
-test('errors: the server message is shown as plain text, the box is cleared and the button works again', async () => {
+test('errors: the server message is shown as plain text and consent stays checked for retry', async () => {
   const { reg, calls, respond } = setup(); await tick();
   respond.next = async () => { throw new Error(`Server says ${XSS}`) };
   reg['#ins-consent'].checked = true; reg['#ins-gen'].onclick(); await tick();
   assert.equal(reg['#ins-out'].className, 'state err'); assert.equal(reg['#ins-out'].textContent, `Server says ${XSS}`); // textContent, so it is not parsed as HTML
-  assert.equal(reg['#ins-out'].innerHTML, ''); assert.equal(reg['#ins-consent'].checked, false);
+  assert.equal(reg['#ins-out'].innerHTML, ''); assert.equal(reg['#ins-consent'].checked, true);
   assert.match(reg['#ins-pill'].textContent, /NOT GENERATED/); assert.equal(reg['#ins'].inert, false);
   respond.next = async () => { throw {} };
   reg['#ins-gen'].onclick(); await tick();

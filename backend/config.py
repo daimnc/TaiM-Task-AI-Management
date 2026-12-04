@@ -54,6 +54,14 @@ class Config:
     # Retained for direct Gemini-provider tests and backwards-compatible configuration.
     GEMINI_TIMEOUT_SECONDS = _bounded_float(os.getenv("GEMINI_TIMEOUT_SECONDS"), 10.0, 3.0, 12.0)
 
+    # Shared secret for Google Apps Script deadline-reminder delivery. Keep only in deployment env vars.
+    REMINDER_EMAIL_SECRET = os.getenv("TAIM_REMINDER_EMAIL_SECRET", "").strip()
+
+    # Fail-closed test isolation for the first real Gmail delivery test. Disabled by default.
+    REMINDER_TEST_MODE = os.getenv("TAIM_REMINDER_TEST_MODE", "false").strip().lower() == "true"
+    REMINDER_TEST_STUDENT_UID = os.getenv("TAIM_REMINDER_TEST_STUDENT_UID", "").strip()
+    REMINDER_TEST_RECIPIENT = os.getenv("TAIM_REMINDER_TEST_RECIPIENT", "").strip()
+
     # Per signed-in student. One real planning request counts once, regardless of provider failover.
     AI_RATE_PER_MINUTE = 3
     AI_RATE_PER_DAY = 20
