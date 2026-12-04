@@ -1,5 +1,6 @@
-from flask import Flask, jsonify, send_from_directory
 from pathlib import Path
+
+from flask import Flask, jsonify, send_from_directory
 from firebase_admin import auth as firebase_auth
 from flask_cors import CORS
 
@@ -57,7 +58,6 @@ def create_app(db=None, token_verifier=None, enable_v2=None, ai_provider=_FROM_C
 
     @app.route("/", methods=["GET"])
     def home():
-        # Serve the frontend entry point when Vercel routes the root URL to Flask.
         frontend_dir = Path(__file__).resolve().parent.parent / "frontend"
         return send_from_directory(frontend_dir, "index.html")
 
@@ -69,6 +69,19 @@ def create_app(db=None, token_verifier=None, enable_v2=None, ai_provider=_FROM_C
         }), 200
 
     app.register_blueprint(api)
+
+    @app.route("/<path:filename>", methods=["GET"])
+    def frontend_assets(filename):
+        # Serve only public frontend assets; API endpoints remain handled by the blueprint.
+        allowed_asset = (
+            filename.startswith(("assets/", "css/", "js/"))
+            or filename in {"favicon.ico", "site.webmanifest"}
+        )
+        if not allowed_asset:
+            return jsonify({"detail": "Not found."}), 404
+
+        frontend_dir = Path(__file__).resolve().parent.parent / "frontend"
+        return send_from_directory(frontend_dir, filename)
 
     return app
 
